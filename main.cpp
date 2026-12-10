@@ -37,6 +37,9 @@ const float VISION_HALF_ANGLE = 0.78539816f;
 const float CHASE_GIVE_UP_TIME = 4.0f;
 const int GUARD_MAX_HEALTH = 3;
 const int PLAYER_MAX_HEALTH = 5;
+const float HOSTAGE_RADIUS = 12.0f;
+const float RESCUE_RANGE = 1.0f * TILE_SIZE;
+const float RESCUE_TIME_REQUIRED = 2.0f;
 
 struct TilePoint {
     int row;
@@ -109,6 +112,19 @@ struct FloorSwitchState {
     bool elevatorPromptOpen;
     bool stairsPromptOpen;
     float cooldown;
+};
+
+struct Hostage {
+    float x;
+    float y;
+    float radius;
+    int floor;
+    bool freed;
+};
+
+struct RescueState {
+    int hostageIndex;
+    float timer;
 };
 
 float tileCenterX(int col) {
@@ -185,6 +201,95 @@ void setupGuards(std::vector<Guard>& guards) {
     floor2LoopRoute.push_back({9, 13});
     floor2LoopRoute.push_back({9, 5});
     guards.push_back(makeGuard(1, floor2LoopRoute, 80.0f));
+
+    std::vector<TilePoint> floor3CenterRoute;
+    floor3CenterRoute.push_back({6, 6});
+    floor3CenterRoute.push_back({6, 11});
+    floor3CenterRoute.push_back({8, 11});
+    floor3CenterRoute.push_back({8, 6});
+    guards.push_back(makeGuard(2, floor3CenterRoute, 75.0f));
+}
+
+Hostage makeHostage(int floorNumber, int tileRow, int tileCol) {
+    Hostage hostage;
+    hostage.x = tileCenterX(tileCol);
+    hostage.y = tileCenterY(tileRow);
+    hostage.radius = HOSTAGE_RADIUS;
+    hostage.floor = floorNumber;
+    hostage.freed = false;
+    return hostage;
+}
+
+void setupHostages(std::vector<Hostage>& hostages) {
+    hostages.clear();
+    hostages.push_back(makeHostage(1, 6, 9));
+    hostages.push_back(makeHostage(2, 7, 8));
+}
+
+int findNearbyUnfreedHostage(const Player& player, const std::vector<Hostage>& hostages) {
+    for (std::size_t i = 0; i < hostages.size(); i++) {
+        if (hostages[i].freed || hostages[i].floor != player.currentFloor) {
+            continue;
+        }
+
+        float deltaX = player.x - hostages[i].x;
+        float deltaY = player.y - hostages[i].y;
+        float distance = std::sqrt(deltaX * deltaX + deltaY * deltaY);
+
+        if (distance <= RESCUE_RANGE) {
+            return static_cast<int>(i);
+        }
+    }
+
+    return -1;
+}
+
+bool updateHostageRescue(
+    const Player& player,
+    std::vector<Hostage>& hostages,
+    RescueState& rescueState,
+    float deltaTime
+) {
+    int nearbyIndex = findNearbyUnfreedHostage(player, hostages);
+    bool holdingRescueKey = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::E);
+
+    if (nearbyIndex == -1 || !holdingRescueKey) {
+        rescueState.hostageIndex = -1;
+        rescueState.timer = 0.0f;
+        return false;
+    }
+
+    if (rescueState.hostageIndex != nearbyIndex) {
+        rescueState.hostageIndex = nearbyIndex;
+        rescueState.timer = 0.0f;
+    }
+
+    rescueState.timer += deltaTime;
+
+    if (rescueState.timer >= RESCUE_TIME_REQUIRED) {
+        hostages[nearbyIndex].freed = true;
+        rescueState.hostageIndex = -1;
+        rescueState.timer = 0.0f;
+    }
+
+    return true;
+}
+
+int countFreedHostages(const std::vector<Hostage>& hostages) {
+    int freedCount = 0;
+    for (std::size_t i = 0; i < hostages.size(); i++) {
+        if (hostages[i].freed) {
+            freedCount += 1;
+        }
+    }
+    return freedCount;
+}
+
+bool allHostagesFreed(const std::vector<Hostage>& hostages) {
+    if (hostages.empty()) {
+        return false;
+    }
+    return countFreedHostages(hostages) == static_cast<int>(hostages.size());
 }
 
 int getTileAt(int (*floorGrid)[COLS], int row, int col) {
@@ -1177,6 +1282,108 @@ void drawMissionFailed(sf::RenderWindow& window, const sf::Font* font) {
     }
 }
 
+void drawHostages(
+    sf::RenderWindow& window,
+    const std::vector<Hostage>& hostages,
+    int currentFloorIndex
+) {
+    for (std::size_t i = 0; i < hostages.size(); i++) {
+        const Hostage& hostage = hostages[i];
+        if (hostage.floor != currentFloorIndex) {
+            continue;
+        }
+
+        sf::CircleShape circle(hostage.radius);
+        circle.setOrigin({hostage.radius, hostage.radius});
+        circle.setPosition({hostage.x, hostage.y});
+
+        if (hostage.freed) {
+            circle.setFillColor(sf::Color(70, 210, 110));
+        } else {
+            circle.setFillColor(sf::Color(240, 210, 50));
+        }
+
+        window.draw(circle);
+    }
+}
+
+void drawRescueBar(
+    sf::RenderWindow& window,
+    const std::vector<Hostage>& hostages,
+    const RescueState& rescueState
+) {
+    if (rescueState.hostageIndex < 0 || rescueState.timer <= 0.0f) {
+        return;
+    }
+
+    const Hostage& hostage = hostages[rescueState.hostageIndex];
+    float barWidth = 38.0f;
+    float barHeight = 7.0f;
+    float barX = hostage.x - barWidth / 2.0f;
+    float barY = hostage.y - hostage.radius - 14.0f;
+
+    sf::RectangleShape background({barWidth, barHeight});
+    background.setPosition({barX, barY});
+    background.setFillColor(sf::Color(20, 24, 30, 230));
+    background.setOutlineThickness(1.0f);
+    background.setOutlineColor(sf::Color(220, 225, 235));
+    window.draw(background);
+
+    float progress = rescueState.timer / RESCUE_TIME_REQUIRED;
+    if (progress > 1.0f) {
+        progress = 1.0f;
+    }
+
+    sf::RectangleShape fill({barWidth * progress, barHeight});
+    fill.setPosition({barX, barY});
+    fill.setFillColor(sf::Color(240, 210, 50));
+    window.draw(fill);
+}
+
+void drawHostageCounter(
+    sf::RenderWindow& window,
+    const std::vector<Hostage>& hostages,
+    const sf::Font* font
+) {
+    if (font == nullptr) {
+        return;
+    }
+
+    int freedCount = countFreedHostages(hostages);
+    std::string counterText = "Hostages freed: " +
+        std::to_string(freedCount) + " / " + std::to_string(hostages.size());
+
+    sf::Text label(*font, counterText, 15);
+    label.setFillColor(sf::Color(245, 235, 165));
+    label.setPosition({290.0f, 11.0f});
+    window.draw(label);
+}
+
+void drawMissionComplete(sf::RenderWindow& window, const sf::Font* font) {
+    sf::RectangleShape overlay({static_cast<float>(WINDOW_WIDTH), static_cast<float>(WINDOW_HEIGHT)});
+    overlay.setFillColor(sf::Color(10, 14, 12, 175));
+    window.draw(overlay);
+
+    sf::RectangleShape box({380.0f, 120.0f});
+    box.setPosition({(WINDOW_WIDTH - 380.0f) / 2.0f, (WINDOW_HEIGHT - 120.0f) / 2.0f});
+    box.setFillColor(sf::Color(16, 30, 22, 240));
+    box.setOutlineThickness(3.0f);
+    box.setOutlineColor(sf::Color(70, 210, 110));
+    window.draw(box);
+
+    if (font != nullptr) {
+        sf::Text title(*font, "Mission Complete", 34);
+        title.setFillColor(sf::Color(95, 235, 135));
+        title.setPosition({box.getPosition().x + 56.0f, box.getPosition().y + 24.0f});
+        window.draw(title);
+
+        sf::Text subtitle(*font, "Close the window to exit", 16);
+        subtitle.setFillColor(sf::Color(225, 235, 228));
+        subtitle.setPosition({box.getPosition().x + 102.0f, box.getPosition().y + 76.0f});
+        window.draw(subtitle);
+    }
+}
+
 void drawFloorPrompt(
     sf::RenderWindow& window,
     const Player& player,
@@ -1367,6 +1574,13 @@ int main() {
     std::vector<Guard> guards;
     setupGuards(guards);
 
+    std::vector<Hostage> hostages;
+    setupHostages(hostages);
+
+    RescueState rescueState;
+    rescueState.hostageIndex = -1;
+    rescueState.timer = 0.0f;
+
     std::vector<Body> bodies;
     std::vector<Bullet> bullets;
     std::vector<NoiseRing> noiseRings;
@@ -1376,7 +1590,8 @@ int main() {
     switchState.stairsPromptOpen = false;
     switchState.cooldown = 0.0f;
 
-    bool gameOver = false;
+    bool missionFailed = false;
+    bool missionComplete = false;
 
     updateWindowTitle(window, player.currentFloor);
 
@@ -1394,16 +1609,23 @@ int main() {
             dt = 0.05f;
         }
 
-        if (!gameOver) {
+        if (!missionFailed && !missionComplete) {
             handleFloorSwitching(player, floors, currentFloor, window, switchState, dt);
 
             if (!switchState.elevatorPromptOpen && !switchState.stairsPromptOpen) {
                 movePlayer(player, currentFloor, dt);
-                handleSilentTakedown(player, guards, bodies, dt);
+                bool rescuingHostage = updateHostageRescue(player, hostages, rescueState, dt);
+                if (!rescuingHostage) {
+                    handleSilentTakedown(player, guards, bodies, dt);
+                }
                 handleShooting(player, bullets, guards, noiseRings, window, dt);
             }
 
-            updateBullets(bullets, guards, bodies, player, currentFloor, gameOver, dt);
+            if (allHostagesFreed(hostages)) {
+                missionComplete = true;
+            }
+
+            updateBullets(bullets, guards, bodies, player, currentFloor, missionFailed, dt);
             updateNoiseRings(noiseRings, dt);
             updateGuards(guards, bodies, player, currentFloor, bullets, noiseRings, dt);
         }
@@ -1414,12 +1636,17 @@ int main() {
         drawGuardVision(window, guards, player.currentFloor, currentFloor);
         drawNoiseRings(window, noiseRings, player.currentFloor);
         drawBullets(window, bullets, player.currentFloor);
+        drawHostages(window, hostages, player.currentFloor);
         drawGuards(window, guards, player.currentFloor);
         drawPlayer(window, player);
+        drawRescueBar(window, hostages, rescueState);
         drawTakedownPrompts(window, player, guards, fontPtr);
         drawHealthBar(window, player, fontPtr);
-        if (gameOver) {
+        drawHostageCounter(window, hostages, fontPtr);
+        if (missionFailed) {
             drawMissionFailed(window, fontPtr);
+        } else if (missionComplete) {
+            drawMissionComplete(window, fontPtr);
         } else {
             drawFloorPrompt(window, player, currentFloor, switchState, fontPtr);
         }
