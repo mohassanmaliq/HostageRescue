@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+using namespace std;
+
 const int numFloors = 4;
 const int gridRows = 15;
 const int gridCols = 20;
@@ -88,7 +90,7 @@ struct Guard {
     float y;
     float radius;
     int floor;
-    std::vector<TilePoint> patrolPoints;
+    vector<TilePoint> patrolPoints;
     int patrolIndex;
     float patrolSpeed;
     float chaseSpeed;
@@ -158,7 +160,7 @@ float tileCenterY(int row) {
     return (row + 0.5f) * tileSize;
 }
 
-void spawnBody(std::vector<Body>& bodies, const Guard& guard) {
+void spawnBody(vector<Body>& bodies, const Guard& guard) {
     Body body;
     body.x = guard.x;
     body.y = guard.y;
@@ -168,7 +170,7 @@ void spawnBody(std::vector<Body>& bodies, const Guard& guard) {
     bodies.push_back(body);
 }
 
-Guard makeGuard(int floor, const std::vector<TilePoint>& patrolPoints, float patrolSpeed) {
+Guard makeGuard(int floor, const vector<TilePoint>& patrolPoints, float patrolSpeed) {
     Guard guard;
     guard.floor = floor;
     guard.patrolPoints = patrolPoints;
@@ -200,17 +202,17 @@ Guard makeGuard(int floor, const std::vector<TilePoint>& patrolPoints, float pat
     return guard;
 }
 
-void setupGuards(std::vector<Guard>& guards) {
+void setupGuards(vector<Guard>& guards) {
     guards.clear();
 
-    std::vector<TilePoint> floor1HallwayRoute;
+    vector<TilePoint> floor1HallwayRoute;
     floor1HallwayRoute.push_back({6, 2});
     floor1HallwayRoute.push_back({6, 16});
     floor1HallwayRoute.push_back({8, 16});
     floor1HallwayRoute.push_back({8, 2});
     guards.push_back(makeGuard(0, floor1HallwayRoute, hallGuardSpeed));
 
-    std::vector<TilePoint> floor1UpperRoute;
+    vector<TilePoint> floor1UpperRoute;
     floor1UpperRoute.push_back({2, 8});
     floor1UpperRoute.push_back({2, 11});
     floor1UpperRoute.push_back({3, 11});
@@ -218,14 +220,14 @@ void setupGuards(std::vector<Guard>& guards) {
     floor1UpperRoute.push_back({3, 8});
     guards.push_back(makeGuard(0, floor1UpperRoute, upperGuardSpeed));
 
-    std::vector<TilePoint> floor2LoopRoute;
+    vector<TilePoint> floor2LoopRoute;
     floor2LoopRoute.push_back({2, 5});
     floor2LoopRoute.push_back({2, 13});
     floor2LoopRoute.push_back({9, 13});
     floor2LoopRoute.push_back({9, 5});
     guards.push_back(makeGuard(1, floor2LoopRoute, floor2GuardSpeed));
 
-    std::vector<TilePoint> floor3CenterRoute;
+    vector<TilePoint> floor3CenterRoute;
     floor3CenterRoute.push_back({6, 6});
     floor3CenterRoute.push_back({6, 11});
     floor3CenterRoute.push_back({8, 11});
@@ -243,23 +245,23 @@ Hostage makeHostage(int floorNumber, int tileRow, int tileCol) {
     return hostage;
 }
 
-void setupHostages(std::vector<Hostage>& hostages) {
+void setupHostages(vector<Hostage>& hostages) {
     hostages.clear();
     hostages.push_back(makeHostage(1, 6, 9));
     hostages.push_back(makeHostage(2, 7, 8));
 }
 
-int findNearbyHostage(const Player& player, const std::vector<Hostage>& hostages) {
-    for (std::size_t i = 0; i < hostages.size(); i++) {
+int findNearbyHostage(const Player& player, const vector<Hostage>& hostages) {
+    for (size_t i = 0; i < hostages.size(); i++) {
         if (hostages[i].freed || hostages[i].floor != player.currentFloor) {
             continue;
         }
 
         float deltaX = player.x - hostages[i].x;
         float deltaY = player.y - hostages[i].y;
-        float distance = std::sqrt(deltaX * deltaX + deltaY * deltaY);
+        float dist = sqrt(deltaX * deltaX + deltaY * deltaY);
 
-        if (distance <= rescueRange) {
+        if (dist <= rescueRange) {
             return static_cast<int>(i);
         }
     }
@@ -269,7 +271,7 @@ int findNearbyHostage(const Player& player, const std::vector<Hostage>& hostages
 
 bool updateHostageRescue(
     const Player& player,
-    std::vector<Hostage>& hostages,
+    vector<Hostage>& hostages,
     RescueState& rescueState,
     float deltaTime
 ) {
@@ -298,9 +300,9 @@ bool updateHostageRescue(
     return true;
 }
 
-int countFreedHostages(const std::vector<Hostage>& hostages) {
+int countFreedHostages(const vector<Hostage>& hostages) {
     int freedCount = 0;
-    for (std::size_t i = 0; i < hostages.size(); i++) {
+    for (size_t i = 0; i < hostages.size(); i++) {
         if (hostages[i].freed) {
             freedCount += 1;
         }
@@ -308,7 +310,7 @@ int countFreedHostages(const std::vector<Hostage>& hostages) {
     return freedCount;
 }
 
-bool allHostagesFreed(const std::vector<Hostage>& hostages) {
+bool allHostagesFreed(const vector<Hostage>& hostages) {
     if (hostages.empty()) {
         return false;
     }
@@ -343,15 +345,15 @@ bool collidesWithWall(int (*floorGrid)[gridCols], float x, float y, float radius
 bool hasLineOfSight(int (*floorGrid)[gridCols], float x1, float y1, float x2, float y2) {
     float dx = x2 - x1;
     float dy = y2 - y1;
-    float distance = std::sqrt(dx * dx + dy * dy);
-    if (distance < 1.0f) {
+    float dist = sqrt(dx * dx + dy * dy);
+    if (dist < 1.0f) {
         return true;
     }
 
     float stepSize = 6.0f;
-    int steps = static_cast<int>(distance / stepSize);
-    float stepX = (dx / distance) * stepSize;
-    float stepY = (dy / distance) * stepSize;
+    int steps = static_cast<int>(dist / stepSize);
+    float stepX = (dx / dist) * stepSize;
+    float stepY = (dy / dist) * stepSize;
 
     float cx = x1;
     float cy = y1;
@@ -371,15 +373,15 @@ bool hasLineOfSight(int (*floorGrid)[gridCols], float x1, float y1, float x2, fl
 bool canGuardSeePoint(const Guard& guard, float targetX, float targetY, int (*floorGrid)[gridCols]) {
     float dx = targetX - guard.x;
     float dy = targetY - guard.y;
-    float distance = std::sqrt(dx * dx + dy * dy);
+    float dist = sqrt(dx * dx + dy * dy);
 
-    if (distance > visionRange) {
+    if (dist > visionRange) {
         return false;
     }
 
-    if (distance > 1.0f) {
-        float dirX = dx / distance;
-        float dirY = dy / distance;
+    if (dist > 1.0f) {
+        float dirX = dx / dist;
+        float dirY = dy / dist;
         float dot = guard.facingX * dirX + guard.facingY * dirY;
         if (dot < visionHalfCos) {
             return false;
@@ -413,14 +415,14 @@ bool canTakedownGuard(const Player& player, const Guard& guard) {
 
     float dx = player.x - guard.x;
     float dy = player.y - guard.y;
-    float distance = std::sqrt(dx * dx + dy * dy);
+    float dist = sqrt(dx * dx + dy * dy);
 
-    if (distance > takedownRange || distance < 0.001f) {
+    if (dist > takedownRange || dist < 0.001f) {
         return false;
     }
 
-    float dirX = dx / distance;
-    float dirY = dy / distance;
+    float dirX = dx / dist;
+    float dirY = dy / dist;
     float dot = guard.facingX * dirX + guard.facingY * dirY;
 
     return dot <= takedownBehindDot;
@@ -428,8 +430,8 @@ bool canTakedownGuard(const Player& player, const Guard& guard) {
 
 void handleSilentTakedown(
     Player& player,
-    std::vector<Guard>& guards,
-    std::vector<Body>& bodies,
+    vector<Guard>& guards,
+    vector<Body>& bodies,
     float dt
 ) {
     if (player.takedownTimer > 0.0f) {
@@ -444,7 +446,7 @@ void handleSilentTakedown(
     }
 
     if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::E)) {
-        for (std::size_t i = 0; i < guards.size(); i++) {
+        for (size_t i = 0; i < guards.size(); i++) {
             Guard& guard = guards[i];
             if (canTakedownGuard(player, guard)) {
                 guard.alive = false;
@@ -464,7 +466,7 @@ int findNearestPatrolPoint(const Guard& guard) {
     int bestIndex = 0;
     float bestDistSq = -1.0f;
 
-    for (std::size_t i = 0; i < guard.patrolPoints.size(); i++) {
+    for (size_t i = 0; i < guard.patrolPoints.size(); i++) {
         float px = tileCenterX(guard.patrolPoints[i].col);
         float py = tileCenterY(guard.patrolPoints[i].row);
         float dx = px - guard.x;
@@ -481,7 +483,7 @@ int findNearestPatrolPoint(const Guard& guard) {
 }
 
 void updateWindowTitle(sf::RenderWindow& window, int currentFloor) {
-    std::string title = "Hostage Rescue - Floor " + std::to_string(currentFloor + 1);
+    string title = "Hostage Rescue - Floor " + to_string(currentFloor + 1);
     window.setTitle(title);
 }
 
@@ -618,7 +620,7 @@ void movePlayer(Player& player, int (*floorGrid)[gridCols], float dt) {
     }
 
     if (dx != 0.0f || dy != 0.0f) {
-        float length = std::sqrt(dx * dx + dy * dy);
+        float length = sqrt(dx * dx + dy * dy);
         dx /= length;
         dy /= length;
         player.facingX = dx;
@@ -637,14 +639,14 @@ void movePlayer(Player& player, int (*floorGrid)[gridCols], float dt) {
 }
 
 void checkNoise(
-    std::vector<Guard>& guards,
+    vector<Guard>& guards,
     float noiseX,
     float noiseY,
     float radius,
     int floor,
     int ignoreGuardIndex
 ) {
-    for (std::size_t i = 0; i < guards.size(); i++) {
+    for (size_t i = 0; i < guards.size(); i++) {
         if (static_cast<int>(i) == ignoreGuardIndex) {
             continue;
         }
@@ -655,9 +657,9 @@ void checkNoise(
 
         float dx = guard.x - noiseX;
         float dy = guard.y - noiseY;
-        float distance = std::sqrt(dx * dx + dy * dy);
+        float dist = sqrt(dx * dx + dy * dy);
 
-        if (distance <= radius) {
+        if (dist <= radius) {
             guard.alerted = true;
             guard.lastKnownX = noiseX;
             guard.lastKnownY = noiseY;
@@ -668,9 +670,9 @@ void checkNoise(
 
 void handleShooting(
     Player& player,
-    std::vector<Bullet>& bullets,
-    std::vector<Guard>& guards,
-    std::vector<NoiseRing>& noiseRings,
+    vector<Bullet>& bullets,
+    vector<Guard>& guards,
+    vector<NoiseRing>& noiseRings,
     const sf::RenderWindow& window,
     float dt
 ) {
@@ -716,9 +718,9 @@ void handleShooting(
 }
 
 void updateBullets(
-    std::vector<Bullet>& bullets,
-    std::vector<Guard>& guards,
-    std::vector<Body>& bodies,
+    vector<Bullet>& bullets,
+    vector<Guard>& guards,
+    vector<Body>& bodies,
     Player& player,
     int (*floorGrid)[gridCols],
     bool& gameOver,
@@ -747,7 +749,7 @@ void updateBullets(
         } else if (collidesWithWall(floorGrid, bullet.x, bullet.y, bullet.radius)) {
             removeBullet = true;
         } else if (bullet.fromPlayer) {
-            for (std::size_t g = 0; g < guards.size(); g++) {
+            for (size_t g = 0; g < guards.size(); g++) {
                 Guard& guard = guards[g];
                 if (!guard.alive || guard.floor != currentFloorIndex) {
                     continue;
@@ -755,9 +757,9 @@ void updateBullets(
 
                 float dx = bullet.x - guard.x;
                 float dy = bullet.y - guard.y;
-                float distance = std::sqrt(dx * dx + dy * dy);
+                float dist = sqrt(dx * dx + dy * dy);
 
-                if (distance <= bullet.radius + guard.radius) {
+                if (dist <= bullet.radius + guard.radius) {
                     guard.health -= 1;
                     guard.alerted = true;
                     guard.lastKnownX = player.x;
@@ -774,9 +776,9 @@ void updateBullets(
         } else {
             float dx = bullet.x - player.x;
             float dy = bullet.y - player.y;
-            float distance = std::sqrt(dx * dx + dy * dy);
+            float dist = sqrt(dx * dx + dy * dy);
 
-            if (distance <= bullet.radius + player.radius) {
+            if (dist <= bullet.radius + player.radius) {
                 player.health -= 1;
                 if (player.health <= 0) {
                     player.health = 0;
@@ -792,7 +794,7 @@ void updateBullets(
     }
 }
 
-void updateNoiseRings(std::vector<NoiseRing>& noiseRings, float dt) {
+void updateNoiseRings(vector<NoiseRing>& noiseRings, float dt) {
     for (int i = static_cast<int>(noiseRings.size()) - 1; i >= 0; i--) {
         noiseRings[i].timeLeft -= dt;
         if (noiseRings[i].timeLeft <= 0.0f) {
@@ -804,14 +806,14 @@ void updateNoiseRings(std::vector<NoiseRing>& noiseRings, float dt) {
 void updateGuardState(
     Guard& guard,
     const Player& player,
-    std::vector<Body>& bodies,
+    vector<Body>& bodies,
     int (*floorGrid)[gridCols],
     float dt
 ) {
     bool seesPlayer = canGuardSeePlayer(guard, player, floorGrid);
     float dxToPlayer = player.x - guard.x;
     float dyToPlayer = player.y - guard.y;
-    float distToPlayer = std::sqrt(dxToPlayer * dxToPlayer + dyToPlayer * dyToPlayer);
+    float distToPlayer = sqrt(dxToPlayer * dxToPlayer + dyToPlayer * dyToPlayer);
 
     if (seesPlayer) {
         guard.lastKnownX = player.x;
@@ -827,7 +829,7 @@ void updateGuardState(
             guard.state = stateChase;
             guard.searchTimer = 0.0f;
         } else {
-            for (std::size_t b = 0; b < bodies.size(); b++) {
+            for (size_t b = 0; b < bodies.size(); b++) {
                 if (!bodies[b].discovered && canGuardSeeBody(guard, bodies[b], floorGrid)) {
                     bodies[b].discovered = true;
                     guard.alerted = true;
@@ -846,7 +848,7 @@ void updateGuardState(
         } else if (!seesPlayer) {
             float dxTarget = guard.lastKnownX - guard.x;
             float dyTarget = guard.lastKnownY - guard.y;
-            float distToTarget = std::sqrt(dxTarget * dxTarget + dyTarget * dyTarget);
+            float distToTarget = sqrt(dxTarget * dxTarget + dyTarget * dyTarget);
 
             if (distToTarget <= 14.0f) {
                 guard.searchTimer += dt;
@@ -876,18 +878,18 @@ void updatePatrol(Guard& guard, int (*floorGrid)[gridCols], float dt) {
 
     float dx = targetX - guard.x;
     float dy = targetY - guard.y;
-    float distance = std::sqrt(dx * dx + dy * dy);
+    float dist = sqrt(dx * dx + dy * dy);
     float step = guard.patrolSpeed * dt;
 
-    if (distance <= step || distance < 1.0f) {
+    if (dist <= step || dist < 1.0f) {
         if (!collidesWithWall(floorGrid, targetX, targetY, guard.radius)) {
             guard.x = targetX;
             guard.y = targetY;
         }
         guard.patrolIndex = (guard.patrolIndex + 1) % static_cast<int>(guard.patrolPoints.size());
     } else {
-        float dirX = dx / distance;
-        float dirY = dy / distance;
+        float dirX = dx / dist;
+        float dirY = dy / dist;
         guard.facingX = dirX;
         guard.facingY = dirY;
 
@@ -906,14 +908,14 @@ void updatePatrol(Guard& guard, int (*floorGrid)[gridCols], float dt) {
 void updateChase(Guard& guard, int (*floorGrid)[gridCols], float dt) {
     float dx = guard.lastKnownX - guard.x;
     float dy = guard.lastKnownY - guard.y;
-    float distance = std::sqrt(dx * dx + dy * dy);
+    float dist = sqrt(dx * dx + dy * dy);
 
-    if (distance <= 8.0f) {
+    if (dist <= 8.0f) {
         return;
     }
 
-    float dirX = dx / distance;
-    float dirY = dy / distance;
+    float dirX = dx / dist;
+    float dirY = dy / dist;
     guard.facingX = dirX;
     guard.facingY = dirY;
 
@@ -948,18 +950,18 @@ void updateAttack(
     Guard& guard,
     int guardIndex,
     const Player& player,
-    std::vector<Bullet>& bullets,
-    std::vector<Guard>& guards,
-    std::vector<NoiseRing>& noiseRings,
+    vector<Bullet>& bullets,
+    vector<Guard>& guards,
+    vector<NoiseRing>& noiseRings,
     float dt
 ) {
     float dx = player.x - guard.x;
     float dy = player.y - guard.y;
-    float distance = std::sqrt(dx * dx + dy * dy);
+    float dist = sqrt(dx * dx + dy * dy);
 
-    if (distance > 1.0f) {
-        guard.facingX = dx / distance;
-        guard.facingY = dy / distance;
+    if (dist > 1.0f) {
+        guard.facingX = dx / dist;
+        guard.facingY = dy / dist;
     }
 
     if (guard.fireTimer > 0.0f) {
@@ -993,15 +995,15 @@ void updateAttack(
 }
 
 void updateGuards(
-    std::vector<Guard>& guards,
-    std::vector<Body>& bodies,
+    vector<Guard>& guards,
+    vector<Body>& bodies,
     const Player& player,
     int (*floorGrid)[gridCols],
-    std::vector<Bullet>& bullets,
-    std::vector<NoiseRing>& noiseRings,
+    vector<Bullet>& bullets,
+    vector<NoiseRing>& noiseRings,
     float dt
 ) {
-    for (std::size_t i = 0; i < guards.size(); i++) {
+    for (size_t i = 0; i < guards.size(); i++) {
         Guard& guard = guards[i];
         if (!guard.alive || guard.floor != player.currentFloor) {
             continue;
@@ -1043,8 +1045,8 @@ void drawFloor(sf::RenderWindow& window, int (*floorGrid)[gridCols]) {
     }
 }
 
-void drawBodies(sf::RenderWindow& window, const std::vector<Body>& bodies, int currentFloorIndex) {
-    for (std::size_t i = 0; i < bodies.size(); i++) {
+void drawBodies(sf::RenderWindow& window, const vector<Body>& bodies, int currentFloorIndex) {
+    for (size_t i = 0; i < bodies.size(); i++) {
         const Body& body = bodies[i];
         if (body.floor != currentFloorIndex) {
             continue;
@@ -1062,19 +1064,19 @@ void drawBodies(sf::RenderWindow& window, const std::vector<Body>& bodies, int c
 
 void drawGuardVision(
     sf::RenderWindow& window,
-    const std::vector<Guard>& guards,
+    const vector<Guard>& guards,
     int currentFloorIndex,
     int (*floorGrid)[gridCols]
 ) {
     const int rayCount = 16;
 
-    for (std::size_t i = 0; i < guards.size(); i++) {
+    for (size_t i = 0; i < guards.size(); i++) {
         const Guard& guard = guards[i];
         if (!guard.alive || guard.floor != currentFloorIndex) {
             continue;
         }
 
-        float baseAngle = std::atan2(guard.facingY, guard.facingX);
+        float baseAngle = atan2(guard.facingY, guard.facingX);
         sf::VertexArray cone(sf::PrimitiveType::TriangleFan, rayCount + 2);
 
         sf::Color coneColor(255, 235, 120, 42);
@@ -1090,8 +1092,8 @@ void drawGuardVision(
         for (int r = 0; r <= rayCount; r++) {
             float fraction = static_cast<float>(r) / static_cast<float>(rayCount);
             float angle = baseAngle - visionHalfAngle + fraction * (2.0f * visionHalfAngle);
-            float dirX = std::cos(angle);
-            float dirY = std::sin(angle);
+            float dirX = cos(angle);
+            float dirY = sin(angle);
 
             float hitX = guard.x;
             float hitY = guard.y;
@@ -1117,8 +1119,8 @@ void drawGuardVision(
     }
 }
 
-void drawNoiseRings(sf::RenderWindow& window, const std::vector<NoiseRing>& noiseRings, int currentFloorIndex) {
-    for (std::size_t i = 0; i < noiseRings.size(); i++) {
+void drawNoiseRings(sf::RenderWindow& window, const vector<NoiseRing>& noiseRings, int currentFloorIndex) {
+    for (size_t i = 0; i < noiseRings.size(); i++) {
         const NoiseRing& ring = noiseRings[i];
         if (ring.floor != currentFloorIndex) {
             continue;
@@ -1132,15 +1134,15 @@ void drawNoiseRings(sf::RenderWindow& window, const std::vector<NoiseRing>& nois
         sf::CircleShape circle(ring.radius);
         circle.setOrigin({ring.radius, ring.radius});
         circle.setPosition({ring.x, ring.y});
-        circle.setFillColor(sf::Color(255, 200, 80, static_cast<std::uint8_t>(28.0f * fade)));
+        circle.setFillColor(sf::Color(255, 200, 80, static_cast<uint8_t>(28.0f * fade)));
         circle.setOutlineThickness(2.0f);
-        circle.setOutlineColor(sf::Color(255, 210, 90, static_cast<std::uint8_t>(145.0f * fade)));
+        circle.setOutlineColor(sf::Color(255, 210, 90, static_cast<uint8_t>(145.0f * fade)));
         window.draw(circle);
     }
 }
 
-void drawBullets(sf::RenderWindow& window, const std::vector<Bullet>& bullets, int currentFloorIndex) {
-    for (std::size_t i = 0; i < bullets.size(); i++) {
+void drawBullets(sf::RenderWindow& window, const vector<Bullet>& bullets, int currentFloorIndex) {
+    for (size_t i = 0; i < bullets.size(); i++) {
         const Bullet& bullet = bullets[i];
         if (bullet.floor != currentFloorIndex) {
             continue;
@@ -1175,8 +1177,8 @@ void drawPlayer(sf::RenderWindow& window, const Player& player) {
     window.draw(indicator);
 }
 
-void drawGuards(sf::RenderWindow& window, const std::vector<Guard>& guards, int currentFloorIndex) {
-    for (std::size_t i = 0; i < guards.size(); i++) {
+void drawGuards(sf::RenderWindow& window, const vector<Guard>& guards, int currentFloorIndex) {
+    for (size_t i = 0; i < guards.size(); i++) {
         const Guard& guard = guards[i];
         if (!guard.alive || guard.floor != currentFloorIndex) {
             continue;
@@ -1212,14 +1214,14 @@ void drawGuards(sf::RenderWindow& window, const std::vector<Guard>& guards, int 
 void drawTakedownPrompts(
     sf::RenderWindow& window,
     const Player& player,
-    const std::vector<Guard>& guards,
+    const vector<Guard>& guards,
     const sf::Font* font
 ) {
     if (player.takedownTimer > 0.0f) {
         return;
     }
 
-    for (std::size_t i = 0; i < guards.size(); i++) {
+    for (size_t i = 0; i < guards.size(); i++) {
         const Guard& guard = guards[i];
         if (!canTakedownGuard(player, guard)) {
             continue;
@@ -1255,24 +1257,24 @@ void drawHealthBar(sf::RenderWindow& window, const Player& player, const sf::Fon
     background.setOutlineColor(sf::Color(180, 190, 205));
     window.draw(background);
 
-    float ratio = static_cast<float>(player.health) / static_cast<float>(player.maxHealth);
-    if (ratio < 0.0f) {
-        ratio = 0.0f;
+    float healthRatio = static_cast<float>(player.health) / static_cast<float>(player.maxHealth);
+    if (healthRatio < 0.0f) {
+        healthRatio = 0.0f;
     }
 
-    sf::RectangleShape fill({barWidth * ratio, barHeight});
-    fill.setPosition({barX, barY});
+    sf::RectangleShape fillBar({barWidth * healthRatio, barHeight});
+    fillBar.setPosition({barX, barY});
     if (player.health <= 1) {
-        fill.setFillColor(sf::Color(225, 55, 55));
+        fillBar.setFillColor(sf::Color(225, 55, 55));
     } else if (player.health <= 2) {
-        fill.setFillColor(sf::Color(235, 155, 45));
+        fillBar.setFillColor(sf::Color(235, 155, 45));
     } else {
-        fill.setFillColor(sf::Color(60, 195, 110));
+        fillBar.setFillColor(sf::Color(60, 195, 110));
     }
-    window.draw(fill);
+    window.draw(fillBar);
 
     if (font != nullptr) {
-        std::string hpText = "HP: " + std::to_string(player.health) + " / " + std::to_string(player.maxHealth);
+        string hpText = "HP: " + to_string(player.health) + " / " + to_string(player.maxHealth);
         sf::Text label(*font, hpText, 14);
         label.setFillColor(sf::Color(245, 248, 250));
         label.setPosition({barX + barWidth + 12.0f, barY + 1.0f});
@@ -1350,10 +1352,10 @@ void drawMissionFailed(sf::RenderWindow& window, const sf::Font* font) {
 
 void drawHostages(
     sf::RenderWindow& window,
-    const std::vector<Hostage>& hostages,
+    const vector<Hostage>& hostages,
     int currentFloorIndex
 ) {
-    for (std::size_t i = 0; i < hostages.size(); i++) {
+    for (size_t i = 0; i < hostages.size(); i++) {
         const Hostage& hostage = hostages[i];
         if (hostage.floor != currentFloorIndex) {
             continue;
@@ -1375,7 +1377,7 @@ void drawHostages(
 
 void drawRescueBar(
     sf::RenderWindow& window,
-    const std::vector<Hostage>& hostages,
+    const vector<Hostage>& hostages,
     const RescueState& rescueState
 ) {
     if (rescueState.hostageIndex < 0 || rescueState.timer <= 0.0f) {
@@ -1400,15 +1402,15 @@ void drawRescueBar(
         progress = 1.0f;
     }
 
-    sf::RectangleShape fill({barWidth * progress, barHeight});
-    fill.setPosition({barX, barY});
-    fill.setFillColor(sf::Color(240, 210, 50));
-    window.draw(fill);
+    sf::RectangleShape fillBar({barWidth * progress, barHeight});
+    fillBar.setPosition({barX, barY});
+    fillBar.setFillColor(sf::Color(240, 210, 50));
+    window.draw(fillBar);
 }
 
 void drawHostageCounter(
     sf::RenderWindow& window,
-    const std::vector<Hostage>& hostages,
+    const vector<Hostage>& hostages,
     const sf::Font* font
 ) {
     if (font == nullptr) {
@@ -1416,8 +1418,8 @@ void drawHostageCounter(
     }
 
     int freedCount = countFreedHostages(hostages);
-    std::string counterText = "Hostages freed: " +
-        std::to_string(freedCount) + " / " + std::to_string(hostages.size());
+    string counterText = "Hostages freed: " +
+        to_string(freedCount) + " / " + to_string(hostages.size());
 
     sf::Text label(*font, counterText, 15);
     label.setFillColor(sf::Color(245, 235, 165));
@@ -1454,11 +1456,11 @@ void resetGame(
     Player& player,
     int floors[numFloors][gridRows][gridCols],
     int (*&currentFloor)[gridCols],
-    std::vector<Guard>& guards,
-    std::vector<Hostage>& hostages,
-    std::vector<Body>& bodies,
-    std::vector<Bullet>& bullets,
-    std::vector<NoiseRing>& noiseRings,
+    vector<Guard>& guards,
+    vector<Hostage>& hostages,
+    vector<Body>& bodies,
+    vector<Bullet>& bullets,
+    vector<NoiseRing>& noiseRings,
     RescueState& rescueState,
     FloorSwitchState& switchState,
     sf::RenderWindow& window
@@ -1528,7 +1530,7 @@ void drawFloorPrompt(
             window.draw(button);
 
             if (font != nullptr) {
-                sf::Text label(*font, "F" + std::to_string(i + 1), 18);
+                sf::Text label(*font, "F" + to_string(i + 1), 18);
                 label.setFillColor(sf::Color(245, 248, 252));
                 label.setPosition({button.getPosition().x + 26.0f, button.getPosition().y + 9.0f});
                 window.draw(label);
@@ -1546,7 +1548,7 @@ void drawFloorPrompt(
         window.draw(panel);
 
         if (font != nullptr) {
-            std::string promptText = "Stairs (Floor " + std::to_string(player.currentFloor + 1) +
+            string promptText = "Stairs (Floor " + to_string(player.currentFloor + 1) +
                 ") - W: Up  |  S: Down  |  Esc: Cancel";
             sf::Text text(*font, promptText, 16);
             text.setFillColor(sf::Color(245, 238, 210));
@@ -1573,7 +1575,7 @@ void drawFloorPrompt(
         window.draw(hintBox);
 
         if (font != nullptr) {
-            std::string hintText = standingTile == tileStairs
+            string hintText = standingTile == tileStairs
                 ? "Stairs: Press E (W = Up, S = Down)"
                 : "Elevator: Press E to choose floor";
             sf::Text hint(*font, hintText, 15);
@@ -1667,11 +1669,11 @@ int main() {
 
     Player player;
     int (*currentFloor)[gridCols] = floors[0];
-    std::vector<Guard> guards;
-    std::vector<Hostage> hostages;
-    std::vector<Body> bodies;
-    std::vector<Bullet> bullets;
-    std::vector<NoiseRing> noiseRings;
+    vector<Guard> guards;
+    vector<Hostage> hostages;
+    vector<Body> bodies;
+    vector<Bullet> bullets;
+    vector<NoiseRing> noiseRings;
     RescueState rescueState;
     FloorSwitchState switchState;
 
@@ -1691,7 +1693,7 @@ int main() {
 
     int gameState = gameStart;
 
-    sf::Clock clock;
+    sf::Clock frameClock;
 
     while (window.isOpen()) {
         while (const auto event = window.pollEvent()) {
@@ -1700,7 +1702,7 @@ int main() {
             }
         }
 
-        float deltaTime = clock.restart().asSeconds();
+        float deltaTime = frameClock.restart().asSeconds();
         if (deltaTime > maxFrameTime) {
             deltaTime = maxFrameTime;
         }
