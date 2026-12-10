@@ -22,6 +22,9 @@ const int STATE_ATTACK = 2;
 const float FLOOR_SWITCH_COOLDOWN = 0.35f;
 const float PLAYER_FIRE_COOLDOWN = 0.25f;
 const float GUARD_FIRE_COOLDOWN = 1.0f;
+const float TAKEDOWN_COOLDOWN = 1.0f;
+const float TAKEDOWN_RANGE = 1.2f * TILE_SIZE;
+const float TAKEDOWN_BEHIND_DOT = -0.5f;
 const float BULLET_SPEED = 520.0f;
 const float GUARD_BULLET_SPEED = 400.0f;
 const float BULLET_RADIUS = 4.0f;
@@ -48,6 +51,7 @@ struct Player {
     float facingX;
     float facingY;
     float fireCooldown;
+    float takedownCooldown;
     int health;
     int maxHealth;
     int currentFloor;
@@ -72,6 +76,14 @@ struct Guard {
     float fireCooldown;
     bool alerted;
     bool alive;
+};
+
+struct Body {
+    float x;
+    float y;
+    float radius;
+    int floor;
+    bool discovered;
 };
 
 struct Bullet {
@@ -105,6 +117,16 @@ float tileCenterX(int col) {
 
 float tileCenterY(int row) {
     return (row + 0.5f) * TILE_SIZE;
+}
+
+void spawnBody(std::vector<Body>& bodies, const Guard& guard) {
+    Body body;
+    body.x = guard.x;
+    body.y = guard.y;
+    body.radius = guard.radius;
+    body.floor = guard.floor;
+    body.discovered = false;
+    bodies.push_back(body);
 }
 
 Guard makeGuard(int floor, const std::vector<TilePoint>& patrolPoints, float patrolSpeed) {
@@ -218,13 +240,9 @@ bool hasLineOfSight(int (*floorGrid)[COLS], float x1, float y1, float x2, float 
     return true;
 }
 
-bool canGuardSeePlayer(const Guard& guard, const Player& player, int (*floorGrid)[COLS]) {
-    if (guard.floor != player.currentFloor) {
-        return false;
-    }
-
-    float dx = player.x - guard.x;
-    float dy = player.y - guard.y;
+bool canGuardSeePoint(const Guard& guard, float targetX, float targetY, int (*floorGrid)[COLS]) {
+    float dx = targetX - guard.x;
+    float dy = targetY - guard.y;
     float distance = std::sqrt(dx * dx + dy * dy);
 
     if (distance > VISION_RANGE) {
@@ -240,7 +258,74 @@ bool canGuardSeePlayer(const Guard& guard, const Player& player, int (*floorGrid
         }
     }
 
-    return hasLineOfSight(floorGrid, guard.x, guard.y, player.x, player.y);
+    return hasLineOfSight(floorGrid, guard.x, guard.y, targetX, targetY);
+}
+
+bool canGuardSeePlayer(const Guard& guard, const Player& player, int (*floorGrid)[COLS]) {
+    if (guard.floor != player.currentFloor) {
+        return false;
+    }
+    return canGuardSeePoint(guard, player.x, player.y, floorGrid);
+}
+
+bool canGuardSeeBody(const Guard& guard, const Body& body, int (*floorGrid)[COLS]) {
+    if (guard.floor != body.floor) {
+        return false;
+    }
+    return canGuardSeePoint(guard, body.x, body.y, floorGrid);
+}
+
+bool canTakedownGuard(const Player& player, const Guard& guard) {
+    if (!guard.alive || guard.floor != player.currentFloor) {
+        return false;
+    }
+    if (guard.state != STATE_PATROL || guard.alerted) {
+        return false;
+    }
+
+    float dx = player.x - guard.x;
+    float dy = player.y - guard.y;
+    float distance = std::sqrt(dx * dx + dy * dy);
+
+    if (distance > TAKEDOWN_RANGE || distance < 0.001f) {
+        return false;
+    }
+
+    float dirX = dx / distance;
+    float dirY = dy / distance;
+    float dot = guard.facingX * dirX + guard.facingY * dirY;
+
+    return dot <= TAKEDOWN_BEHIND_DOT;
+}
+
+void handleSilentTakedown(
+    Player& player,
+    std::vector<Guard>& guards,
+    std::vector<Body>& bodies,
+    float dt
+) {
+    if (player.takedownCooldown > 0.0f) {
+        player.takedownCooldown -= dt;
+        if (player.takedownCooldown < 0.0f) {
+            player.takedownCooldown = 0.0f;
+        }
+    }
+
+    if (player.takedownCooldown > 0.0f) {
+        return;
+    }
+
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::E)) {
+        for (std::size_t i = 0; i < guards.size(); i++) {
+            Guard& guard = guards[i];
+            if (canTakedownGuard(player, guard)) {
+                guard.alive = false;
+                spawnBody(bodies, guard);
+                player.takedownCooldown = TAKEDOWN_COOLDOWN;
+                return;
+            }
+        }
+    }
 }
 
 int findNearestPatrolPoint(const Guard& guard) {
@@ -505,6 +590,7 @@ void handleShooting(
 void updateBullets(
     std::vector<Bullet>& bullets,
     std::vector<Guard>& guards,
+    std::vector<Body>& bodies,
     Player& player,
     int (*floorGrid)[COLS],
     bool& gameOver,
@@ -551,6 +637,7 @@ void updateBullets(
                     guard.searchTimer = 0.0f;
                     if (guard.health <= 0) {
                         guard.alive = false;
+                        spawnBody(bodies, guard);
                     }
                     removeBullet = true;
                     break;
@@ -586,7 +673,13 @@ void updateNoiseRings(std::vector<NoiseRing>& noiseRings, float dt) {
     }
 }
 
-void updateGuardState(Guard& guard, const Player& player, int (*floorGrid)[COLS], float dt) {
+void updateGuardState(
+    Guard& guard,
+    const Player& player,
+    std::vector<Body>& bodies,
+    int (*floorGrid)[COLS],
+    float dt
+) {
     bool seesPlayer = canGuardSeePlayer(guard, player, floorGrid);
     float dxToPlayer = player.x - guard.x;
     float dyToPlayer = player.y - guard.y;
@@ -605,6 +698,18 @@ void updateGuardState(Guard& guard, const Player& player, int (*floorGrid)[COLS]
         } else if (guard.alerted) {
             guard.state = STATE_CHASE;
             guard.searchTimer = 0.0f;
+        } else {
+            for (std::size_t b = 0; b < bodies.size(); b++) {
+                if (!bodies[b].discovered && canGuardSeeBody(guard, bodies[b], floorGrid)) {
+                    bodies[b].discovered = true;
+                    guard.alerted = true;
+                    guard.lastKnownX = bodies[b].x;
+                    guard.lastKnownY = bodies[b].y;
+                    guard.searchTimer = 0.0f;
+                    guard.state = STATE_CHASE;
+                    break;
+                }
+            }
         }
     } else if (guard.state == STATE_CHASE) {
         if (seesPlayer && distToPlayer <= ATTACK_RANGE) {
@@ -761,6 +866,7 @@ void updateAttack(
 
 void updateGuards(
     std::vector<Guard>& guards,
+    std::vector<Body>& bodies,
     const Player& player,
     int (*floorGrid)[COLS],
     std::vector<Bullet>& bullets,
@@ -773,7 +879,7 @@ void updateGuards(
             continue;
         }
 
-        updateGuardState(guard, player, floorGrid, dt);
+        updateGuardState(guard, player, bodies, floorGrid, dt);
 
         if (guard.state == STATE_PATROL) {
             updatePatrol(guard, floorGrid, dt);
@@ -806,6 +912,23 @@ void drawFloor(sf::RenderWindow& window, int (*floorGrid)[COLS]) {
 
             window.draw(tile);
         }
+    }
+}
+
+void drawBodies(sf::RenderWindow& window, const std::vector<Body>& bodies, int currentFloorIndex) {
+    for (std::size_t i = 0; i < bodies.size(); i++) {
+        const Body& body = bodies[i];
+        if (body.floor != currentFloorIndex) {
+            continue;
+        }
+
+        sf::CircleShape shape(body.radius);
+        shape.setOrigin({body.radius, body.radius});
+        shape.setPosition({body.x, body.y});
+        shape.setFillColor(sf::Color(115, 120, 128));
+        shape.setOutlineThickness(1.5f);
+        shape.setOutlineColor(sf::Color(65, 70, 78));
+        window.draw(shape);
     }
 }
 
@@ -955,6 +1078,39 @@ void drawGuards(sf::RenderWindow& window, const std::vector<Guard>& guards, int 
         });
         indicator.setFillColor(sf::Color(245, 245, 245));
         window.draw(indicator);
+    }
+}
+
+void drawTakedownPrompts(
+    sf::RenderWindow& window,
+    const Player& player,
+    const std::vector<Guard>& guards,
+    const sf::Font* font
+) {
+    if (player.takedownCooldown > 0.0f) {
+        return;
+    }
+
+    for (std::size_t i = 0; i < guards.size(); i++) {
+        const Guard& guard = guards[i];
+        if (!canTakedownGuard(player, guard)) {
+            continue;
+        }
+
+        sf::RectangleShape badge({22.0f, 22.0f});
+        badge.setOrigin({11.0f, 11.0f});
+        badge.setPosition({guard.x, guard.y - guard.radius - 16.0f});
+        badge.setFillColor(sf::Color(20, 26, 32, 235));
+        badge.setOutlineThickness(1.5f);
+        badge.setOutlineColor(sf::Color(90, 230, 140));
+        window.draw(badge);
+
+        if (font != nullptr) {
+            sf::Text label(*font, "E", 14);
+            label.setFillColor(sf::Color(235, 255, 240));
+            label.setPosition({badge.getPosition().x - 5.0f, badge.getPosition().y - 9.0f});
+            window.draw(label);
+        }
     }
 }
 
@@ -1201,6 +1357,7 @@ int main() {
     player.facingX = 1.0f;
     player.facingY = 0.0f;
     player.fireCooldown = 0.0f;
+    player.takedownCooldown = 0.0f;
     player.maxHealth = PLAYER_MAX_HEALTH;
     player.health = PLAYER_MAX_HEALTH;
     player.currentFloor = 0;
@@ -1210,6 +1367,7 @@ int main() {
     std::vector<Guard> guards;
     setupGuards(guards);
 
+    std::vector<Body> bodies;
     std::vector<Bullet> bullets;
     std::vector<NoiseRing> noiseRings;
 
@@ -1241,21 +1399,24 @@ int main() {
 
             if (!switchState.elevatorPromptOpen && !switchState.stairsPromptOpen) {
                 movePlayer(player, currentFloor, dt);
+                handleSilentTakedown(player, guards, bodies, dt);
                 handleShooting(player, bullets, guards, noiseRings, window, dt);
             }
 
-            updateBullets(bullets, guards, player, currentFloor, gameOver, dt);
+            updateBullets(bullets, guards, bodies, player, currentFloor, gameOver, dt);
             updateNoiseRings(noiseRings, dt);
-            updateGuards(guards, player, currentFloor, bullets, noiseRings, dt);
+            updateGuards(guards, bodies, player, currentFloor, bullets, noiseRings, dt);
         }
 
         window.clear(sf::Color(20, 22, 26));
         drawFloor(window, currentFloor);
+        drawBodies(window, bodies, player.currentFloor);
         drawGuardVision(window, guards, player.currentFloor, currentFloor);
         drawNoiseRings(window, noiseRings, player.currentFloor);
         drawBullets(window, bullets, player.currentFloor);
         drawGuards(window, guards, player.currentFloor);
         drawPlayer(window, player);
+        drawTakedownPrompts(window, player, guards, fontPtr);
         drawHealthBar(window, player, fontPtr);
         if (gameOver) {
             drawMissionFailed(window, fontPtr);
