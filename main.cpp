@@ -16,6 +16,12 @@ const int TILE_STAIRS = 2;
 const int TILE_ELEVATOR = 3;
 
 const float FLOOR_SWITCH_COOLDOWN = 0.35f;
+const float FIRE_COOLDOWN = 0.25f;
+const float BULLET_SPEED = 520.0f;
+const float BULLET_RADIUS = 4.0f;
+const float NOISE_RADIUS = 6.0f * TILE_SIZE;
+const float NOISE_DISPLAY_TIME = 0.5f;
+const int GUARD_MAX_HEALTH = 3;
 
 struct TilePoint {
     int row;
@@ -29,6 +35,7 @@ struct Player {
     float speed;
     float facingX;
     float facingY;
+    float fireCooldown;
     int health;
     int currentFloor;
 };
@@ -43,7 +50,27 @@ struct Guard {
     float speed;
     float facingX;
     float facingY;
+    int health;
+    bool alerted;
     bool alive;
+};
+
+struct Bullet {
+    float x;
+    float y;
+    float dirX;
+    float dirY;
+    float speed;
+    float radius;
+    int floor;
+};
+
+struct NoiseRing {
+    float x;
+    float y;
+    float radius;
+    int floor;
+    float timeLeft;
 };
 
 struct FloorSwitchState {
@@ -68,6 +95,8 @@ Guard makeGuard(int floor, const std::vector<TilePoint>& patrolPoints, float spe
     guard.speed = speed;
     guard.facingX = 1.0f;
     guard.facingY = 0.0f;
+    guard.health = GUARD_MAX_HEALTH;
+    guard.alerted = false;
     guard.alive = true;
 
     if (!patrolPoints.empty()) {
@@ -290,6 +319,135 @@ void movePlayer(Player& player, int (*floorGrid)[COLS], float dt) {
     }
 }
 
+void checkNoise(std::vector<Guard>& guards, float noiseX, float noiseY, float radius, int floor) {
+    for (std::size_t i = 0; i < guards.size(); i++) {
+        Guard& guard = guards[i];
+        if (!guard.alive || guard.floor != floor) {
+            continue;
+        }
+
+        float dx = guard.x - noiseX;
+        float dy = guard.y - noiseY;
+        float distance = std::sqrt(dx * dx + dy * dy);
+
+        if (distance <= radius) {
+            guard.alerted = true;
+        }
+    }
+}
+
+void handleShooting(
+    Player& player,
+    std::vector<Bullet>& bullets,
+    std::vector<Guard>& guards,
+    std::vector<NoiseRing>& noiseRings,
+    const sf::RenderWindow& window,
+    float dt
+) {
+    if (player.fireCooldown > 0.0f) {
+        player.fireCooldown -= dt;
+        if (player.fireCooldown < 0.0f) {
+            player.fireCooldown = 0.0f;
+        }
+    }
+
+    if (player.fireCooldown > 0.0f || !window.hasFocus()) {
+        return;
+    }
+
+    bool wantsToShoot =
+        sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Space) ||
+        sf::Mouse::isButtonPressed(sf::Mouse::Button::Left);
+
+    if (wantsToShoot) {
+        Bullet bullet;
+        bullet.dirX = player.facingX;
+        bullet.dirY = player.facingY;
+        bullet.x = player.x + bullet.dirX * (player.radius + BULLET_RADIUS + 2.0f);
+        bullet.y = player.y + bullet.dirY * (player.radius + BULLET_RADIUS + 2.0f);
+        bullet.speed = BULLET_SPEED;
+        bullet.radius = BULLET_RADIUS;
+        bullet.floor = player.currentFloor;
+        bullets.push_back(bullet);
+
+        NoiseRing ring;
+        ring.x = player.x;
+        ring.y = player.y;
+        ring.radius = NOISE_RADIUS;
+        ring.floor = player.currentFloor;
+        ring.timeLeft = NOISE_DISPLAY_TIME;
+        noiseRings.push_back(ring);
+
+        checkNoise(guards, player.x, player.y, NOISE_RADIUS, player.currentFloor);
+
+        player.fireCooldown = FIRE_COOLDOWN;
+    }
+}
+
+void updateBullets(
+    std::vector<Bullet>& bullets,
+    std::vector<Guard>& guards,
+    int currentFloorIndex,
+    int (*floorGrid)[COLS],
+    float dt
+) {
+    for (int i = static_cast<int>(bullets.size()) - 1; i >= 0; i--) {
+        Bullet& bullet = bullets[i];
+        if (bullet.floor != currentFloorIndex) {
+            continue;
+        }
+
+        bullet.x += bullet.dirX * bullet.speed * dt;
+        bullet.y += bullet.dirY * bullet.speed * dt;
+
+        bool removeBullet = false;
+
+        if (
+            bullet.x < 0.0f ||
+            bullet.x > static_cast<float>(WINDOW_WIDTH) ||
+            bullet.y < 0.0f ||
+            bullet.y > static_cast<float>(WINDOW_HEIGHT)
+        ) {
+            removeBullet = true;
+        } else if (collidesWithWall(floorGrid, bullet.x, bullet.y, bullet.radius)) {
+            removeBullet = true;
+        } else {
+            for (std::size_t g = 0; g < guards.size(); g++) {
+                Guard& guard = guards[g];
+                if (!guard.alive || guard.floor != currentFloorIndex) {
+                    continue;
+                }
+
+                float dx = bullet.x - guard.x;
+                float dy = bullet.y - guard.y;
+                float distance = std::sqrt(dx * dx + dy * dy);
+
+                if (distance <= bullet.radius + guard.radius) {
+                    guard.health -= 1;
+                    if (guard.health <= 0) {
+                        guard.alive = false;
+                    }
+                    removeBullet = true;
+                    break;
+                }
+            }
+        }
+
+        if (removeBullet) {
+            bullets.erase(bullets.begin() + i);
+        }
+    }
+}
+
+void updateNoiseRings(std::vector<NoiseRing>& noiseRings, float dt) {
+    for (int i = static_cast<int>(noiseRings.size()) - 1; i >= 0; i--) {
+        noiseRings[i].timeLeft -= dt;
+        if (noiseRings[i].timeLeft <= 0.0f) {
+            noiseRings.erase(noiseRings.begin() + i);
+        }
+    }
+}
+
 void updateGuards(std::vector<Guard>& guards, int currentFloorIndex, int (*floorGrid)[COLS], float dt) {
     for (std::size_t i = 0; i < guards.size(); i++) {
         Guard& guard = guards[i];
@@ -358,6 +516,43 @@ void drawFloor(sf::RenderWindow& window, int (*floorGrid)[COLS]) {
     }
 }
 
+void drawNoiseRings(sf::RenderWindow& window, const std::vector<NoiseRing>& noiseRings, int currentFloorIndex) {
+    for (std::size_t i = 0; i < noiseRings.size(); i++) {
+        const NoiseRing& ring = noiseRings[i];
+        if (ring.floor != currentFloorIndex) {
+            continue;
+        }
+
+        float fade = ring.timeLeft / NOISE_DISPLAY_TIME;
+        if (fade < 0.0f) {
+            fade = 0.0f;
+        }
+
+        sf::CircleShape circle(ring.radius);
+        circle.setOrigin({ring.radius, ring.radius});
+        circle.setPosition({ring.x, ring.y});
+        circle.setFillColor(sf::Color(255, 200, 80, static_cast<std::uint8_t>(28.0f * fade)));
+        circle.setOutlineThickness(2.0f);
+        circle.setOutlineColor(sf::Color(255, 210, 90, static_cast<std::uint8_t>(145.0f * fade)));
+        window.draw(circle);
+    }
+}
+
+void drawBullets(sf::RenderWindow& window, const std::vector<Bullet>& bullets, int currentFloorIndex) {
+    for (std::size_t i = 0; i < bullets.size(); i++) {
+        const Bullet& bullet = bullets[i];
+        if (bullet.floor != currentFloorIndex) {
+            continue;
+        }
+
+        sf::CircleShape shape(bullet.radius);
+        shape.setOrigin({bullet.radius, bullet.radius});
+        shape.setPosition({bullet.x, bullet.y});
+        shape.setFillColor(sf::Color(255, 235, 110));
+        window.draw(shape);
+    }
+}
+
 void drawPlayer(sf::RenderWindow& window, const Player& player) {
     sf::CircleShape body(player.radius);
     body.setOrigin({player.radius, player.radius});
@@ -385,7 +580,11 @@ void drawGuards(sf::RenderWindow& window, const std::vector<Guard>& guards, int 
         sf::CircleShape body(guard.radius);
         body.setOrigin({guard.radius, guard.radius});
         body.setPosition({guard.x, guard.y});
-        body.setFillColor(sf::Color(210, 55, 55));
+        if (guard.alerted) {
+            body.setFillColor(sf::Color(235, 135, 40));
+        } else {
+            body.setFillColor(sf::Color(210, 55, 55));
+        }
         window.draw(body);
 
         sf::CircleShape indicator(4.0f);
@@ -578,6 +777,7 @@ int main() {
     player.speed = 200.0f;
     player.facingX = 1.0f;
     player.facingY = 0.0f;
+    player.fireCooldown = 0.0f;
     player.health = 100;
     player.currentFloor = 0;
 
@@ -585,6 +785,9 @@ int main() {
 
     std::vector<Guard> guards;
     setupGuards(guards);
+
+    std::vector<Bullet> bullets;
+    std::vector<NoiseRing> noiseRings;
 
     FloorSwitchState switchState;
     switchState.elevatorPromptOpen = false;
@@ -611,12 +814,17 @@ int main() {
 
         if (!switchState.elevatorPromptOpen && !switchState.stairsPromptOpen) {
             movePlayer(player, currentFloor, dt);
+            handleShooting(player, bullets, guards, noiseRings, window, dt);
         }
 
+        updateBullets(bullets, guards, player.currentFloor, currentFloor, dt);
+        updateNoiseRings(noiseRings, dt);
         updateGuards(guards, player.currentFloor, currentFloor, dt);
 
         window.clear(sf::Color(20, 22, 26));
         drawFloor(window, currentFloor);
+        drawNoiseRings(window, noiseRings, player.currentFloor);
+        drawBullets(window, bullets, player.currentFloor);
         drawGuards(window, guards, player.currentFloor);
         drawPlayer(window, player);
         drawFloorPrompt(window, player, currentFloor, switchState, fontPtr);
