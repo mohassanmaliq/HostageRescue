@@ -19,24 +19,47 @@ const int STATE_PATROL = 0;
 const int STATE_CHASE = 1;
 const int STATE_ATTACK = 2;
 
+const int GAME_START = 0;
+const int GAME_PLAYING = 1;
+const int GAME_FAILED = 2;
+const int GAME_COMPLETE = 3;
+
+const unsigned int TARGET_FPS = 60;
+const float MAX_FRAME_TIME = 0.05f;
 const float FLOOR_SWITCH_COOLDOWN = 0.35f;
+
+const int PLAYER_START_ROW = 12;
+const int PLAYER_START_COL = 2;
+const float PLAYER_RADIUS = 12.0f;
+const float PLAYER_SPEED = 200.0f;
+const int PLAYER_MAX_HEALTH = 5;
 const float PLAYER_FIRE_COOLDOWN = 0.25f;
-const float GUARD_FIRE_COOLDOWN = 1.0f;
+
 const float TAKEDOWN_COOLDOWN = 1.0f;
 const float TAKEDOWN_RANGE = 1.2f * TILE_SIZE;
 const float TAKEDOWN_BEHIND_DOT = -0.5f;
-const float BULLET_SPEED = 520.0f;
-const float GUARD_BULLET_SPEED = 400.0f;
-const float BULLET_RADIUS = 4.0f;
-const float NOISE_RADIUS = 6.0f * TILE_SIZE;
-const float NOISE_DISPLAY_TIME = 0.5f;
+
+const float GUARD_RADIUS = 12.0f;
+const int GUARD_MAX_HEALTH = 3;
+const float GUARD_FLOOR1_HALL_SPEED = 75.0f;
+const float GUARD_FLOOR1_UPPER_SPEED = 70.0f;
+const float GUARD_FLOOR2_SPEED = 80.0f;
+const float GUARD_FLOOR3_SPEED = 75.0f;
+const float GUARD_CHASE_SPEED_MULTIPLIER = 1.65f;
+const float GUARD_FIRST_SHOT_DELAY = 0.35f;
+const float GUARD_FIRE_COOLDOWN = 1.0f;
 const float VISION_RANGE = 5.0f * TILE_SIZE;
 const float ATTACK_RANGE = 3.0f * TILE_SIZE;
 const float VISION_HALF_COS = 0.70710678f;
 const float VISION_HALF_ANGLE = 0.78539816f;
 const float CHASE_GIVE_UP_TIME = 4.0f;
-const int GUARD_MAX_HEALTH = 3;
-const int PLAYER_MAX_HEALTH = 5;
+
+const float BULLET_SPEED = 520.0f;
+const float GUARD_BULLET_SPEED = 400.0f;
+const float BULLET_RADIUS = 4.0f;
+const float NOISE_RADIUS = 6.0f * TILE_SIZE;
+const float NOISE_DISPLAY_TIME = 0.5f;
+
 const float HOSTAGE_RADIUS = 12.0f;
 const float RESCUE_RANGE = 1.0f * TILE_SIZE;
 const float RESCUE_TIME_REQUIRED = 2.0f;
@@ -149,15 +172,15 @@ Guard makeGuard(int floor, const std::vector<TilePoint>& patrolPoints, float pat
     Guard guard;
     guard.floor = floor;
     guard.patrolPoints = patrolPoints;
-    guard.radius = 12.0f;
+    guard.radius = GUARD_RADIUS;
     guard.patrolSpeed = patrolSpeed;
-    guard.chaseSpeed = patrolSpeed * 1.65f;
+    guard.chaseSpeed = patrolSpeed * GUARD_CHASE_SPEED_MULTIPLIER;
     guard.facingX = 1.0f;
     guard.facingY = 0.0f;
     guard.health = GUARD_MAX_HEALTH;
     guard.state = STATE_PATROL;
     guard.searchTimer = 0.0f;
-    guard.fireCooldown = 0.4f;
+    guard.fireCooldown = GUARD_FIRST_SHOT_DELAY;
     guard.alerted = false;
     guard.alive = true;
 
@@ -185,7 +208,7 @@ void setupGuards(std::vector<Guard>& guards) {
     floor1HallwayRoute.push_back({6, 16});
     floor1HallwayRoute.push_back({8, 16});
     floor1HallwayRoute.push_back({8, 2});
-    guards.push_back(makeGuard(0, floor1HallwayRoute, 75.0f));
+    guards.push_back(makeGuard(0, floor1HallwayRoute, GUARD_FLOOR1_HALL_SPEED));
 
     std::vector<TilePoint> floor1UpperRoute;
     floor1UpperRoute.push_back({2, 8});
@@ -193,21 +216,21 @@ void setupGuards(std::vector<Guard>& guards) {
     floor1UpperRoute.push_back({3, 11});
     floor1UpperRoute.push_back({3, 16});
     floor1UpperRoute.push_back({3, 8});
-    guards.push_back(makeGuard(0, floor1UpperRoute, 70.0f));
+    guards.push_back(makeGuard(0, floor1UpperRoute, GUARD_FLOOR1_UPPER_SPEED));
 
     std::vector<TilePoint> floor2LoopRoute;
     floor2LoopRoute.push_back({2, 5});
     floor2LoopRoute.push_back({2, 13});
     floor2LoopRoute.push_back({9, 13});
     floor2LoopRoute.push_back({9, 5});
-    guards.push_back(makeGuard(1, floor2LoopRoute, 80.0f));
+    guards.push_back(makeGuard(1, floor2LoopRoute, GUARD_FLOOR2_SPEED));
 
     std::vector<TilePoint> floor3CenterRoute;
     floor3CenterRoute.push_back({6, 6});
     floor3CenterRoute.push_back({6, 11});
     floor3CenterRoute.push_back({8, 11});
     floor3CenterRoute.push_back({8, 6});
-    guards.push_back(makeGuard(2, floor3CenterRoute, 75.0f));
+    guards.push_back(makeGuard(2, floor3CenterRoute, GUARD_FLOOR3_SPEED));
 }
 
 Hostage makeHostage(int floorNumber, int tileRow, int tileCol) {
@@ -819,7 +842,7 @@ void updateGuardState(
     } else if (guard.state == STATE_CHASE) {
         if (seesPlayer && distToPlayer <= ATTACK_RANGE) {
             guard.state = STATE_ATTACK;
-            guard.fireCooldown = 0.35f;
+            guard.fireCooldown = GUARD_FIRST_SHOT_DELAY;
         } else if (!seesPlayer) {
             float dxTarget = guard.lastKnownX - guard.x;
             float dyTarget = guard.lastKnownY - guard.y;
@@ -1257,6 +1280,49 @@ void drawHealthBar(sf::RenderWindow& window, const Player& player, const sf::Fon
     }
 }
 
+void drawStartScreen(sf::RenderWindow& window, const sf::Font* font) {
+    sf::RectangleShape overlay({static_cast<float>(WINDOW_WIDTH), static_cast<float>(WINDOW_HEIGHT)});
+    overlay.setFillColor(sf::Color(14, 18, 24, 235));
+    window.draw(overlay);
+
+    sf::RectangleShape panel({520.0f, 320.0f});
+    panel.setPosition({(WINDOW_WIDTH - 520.0f) / 2.0f, (WINDOW_HEIGHT - 320.0f) / 2.0f});
+    panel.setFillColor(sf::Color(24, 30, 38, 245));
+    panel.setOutlineThickness(2.0f);
+    panel.setOutlineColor(sf::Color(90, 200, 130));
+    window.draw(panel);
+
+    if (font == nullptr) {
+        return;
+    }
+
+    float panelX = panel.getPosition().x;
+    float panelY = panel.getPosition().y;
+
+    sf::Text title(*font, "Hostage Rescue", 38);
+    title.setFillColor(sf::Color(100, 230, 145));
+    title.setPosition({panelX + 115.0f, panelY + 26.0f});
+    window.draw(title);
+
+    sf::Text controlsText(
+        *font,
+        "Controls:\n"
+        "  WASD - Move\n"
+        "  Space / Left Click - Shoot\n"
+        "  E - Silent takedown or rescue hostage\n"
+        "  E on stairs or elevator - Change floor",
+        18
+    );
+    controlsText.setFillColor(sf::Color(230, 236, 242));
+    controlsText.setPosition({panelX + 46.0f, panelY + 98.0f});
+    window.draw(controlsText);
+
+    sf::Text startPrompt(*font, "Press Enter to start", 22);
+    startPrompt.setFillColor(sf::Color(245, 220, 95));
+    startPrompt.setPosition({panelX + 156.0f, panelY + 258.0f});
+    window.draw(startPrompt);
+}
+
 void drawMissionFailed(sf::RenderWindow& window, const sf::Font* font) {
     sf::RectangleShape overlay({static_cast<float>(WINDOW_WIDTH), static_cast<float>(WINDOW_HEIGHT)});
     overlay.setFillColor(sf::Color(10, 10, 14, 175));
@@ -1275,9 +1341,9 @@ void drawMissionFailed(sf::RenderWindow& window, const sf::Font* font) {
         title.setPosition({box.getPosition().x + 68.0f, box.getPosition().y + 24.0f});
         window.draw(title);
 
-        sf::Text subtitle(*font, "Close the window to exit", 16);
+        sf::Text subtitle(*font, "Press R to restart", 18);
         subtitle.setFillColor(sf::Color(225, 225, 230));
-        subtitle.setPosition({box.getPosition().x + 92.0f, box.getPosition().y + 76.0f});
+        subtitle.setPosition({box.getPosition().x + 104.0f, box.getPosition().y + 76.0f});
         window.draw(subtitle);
     }
 }
@@ -1377,11 +1443,54 @@ void drawMissionComplete(sf::RenderWindow& window, const sf::Font* font) {
         title.setPosition({box.getPosition().x + 56.0f, box.getPosition().y + 24.0f});
         window.draw(title);
 
-        sf::Text subtitle(*font, "Close the window to exit", 16);
+        sf::Text subtitle(*font, "Press R to restart", 18);
         subtitle.setFillColor(sf::Color(225, 235, 228));
-        subtitle.setPosition({box.getPosition().x + 102.0f, box.getPosition().y + 76.0f});
+        subtitle.setPosition({box.getPosition().x + 114.0f, box.getPosition().y + 76.0f});
         window.draw(subtitle);
     }
+}
+
+void resetGame(
+    Player& player,
+    int floors[NUM_FLOORS][ROWS][COLS],
+    int (*&currentFloor)[COLS],
+    std::vector<Guard>& guards,
+    std::vector<Hostage>& hostages,
+    std::vector<Body>& bodies,
+    std::vector<Bullet>& bullets,
+    std::vector<NoiseRing>& noiseRings,
+    RescueState& rescueState,
+    FloorSwitchState& switchState,
+    sf::RenderWindow& window
+) {
+    player.x = tileCenterX(PLAYER_START_COL);
+    player.y = tileCenterY(PLAYER_START_ROW);
+    player.radius = PLAYER_RADIUS;
+    player.speed = PLAYER_SPEED;
+    player.facingX = 1.0f;
+    player.facingY = 0.0f;
+    player.fireCooldown = 0.0f;
+    player.takedownCooldown = 0.0f;
+    player.maxHealth = PLAYER_MAX_HEALTH;
+    player.health = PLAYER_MAX_HEALTH;
+    player.currentFloor = 0;
+
+    currentFloor = floors[player.currentFloor];
+
+    setupGuards(guards);
+    setupHostages(hostages);
+    bodies.clear();
+    bullets.clear();
+    noiseRings.clear();
+
+    rescueState.hostageIndex = -1;
+    rescueState.timer = 0.0f;
+
+    switchState.elevatorPromptOpen = false;
+    switchState.stairsPromptOpen = false;
+    switchState.cooldown = 0.0f;
+
+    updateWindowTitle(window, player.currentFloor);
 }
 
 void drawFloorPrompt(
@@ -1477,7 +1586,7 @@ void drawFloorPrompt(
 
 int main() {
     sf::RenderWindow window(sf::VideoMode({WINDOW_WIDTH, WINDOW_HEIGHT}), "Hostage Rescue - Floor 1");
-    window.setFramerateLimit(60);
+    window.setFramerateLimit(TARGET_FPS);
 
     sf::Font uiFont;
     const sf::Font* fontPtr = nullptr;
@@ -1557,43 +1666,30 @@ int main() {
     };
 
     Player player;
-    player.x = 2.5f * TILE_SIZE;
-    player.y = 12.5f * TILE_SIZE;
-    player.radius = 12.0f;
-    player.speed = 200.0f;
-    player.facingX = 1.0f;
-    player.facingY = 0.0f;
-    player.fireCooldown = 0.0f;
-    player.takedownCooldown = 0.0f;
-    player.maxHealth = PLAYER_MAX_HEALTH;
-    player.health = PLAYER_MAX_HEALTH;
-    player.currentFloor = 0;
-
-    int (*currentFloor)[COLS] = floors[player.currentFloor];
-
+    int (*currentFloor)[COLS] = floors[0];
     std::vector<Guard> guards;
-    setupGuards(guards);
-
     std::vector<Hostage> hostages;
-    setupHostages(hostages);
-
-    RescueState rescueState;
-    rescueState.hostageIndex = -1;
-    rescueState.timer = 0.0f;
-
     std::vector<Body> bodies;
     std::vector<Bullet> bullets;
     std::vector<NoiseRing> noiseRings;
-
+    RescueState rescueState;
     FloorSwitchState switchState;
-    switchState.elevatorPromptOpen = false;
-    switchState.stairsPromptOpen = false;
-    switchState.cooldown = 0.0f;
 
-    bool missionFailed = false;
-    bool missionComplete = false;
+    resetGame(
+        player,
+        floors,
+        currentFloor,
+        guards,
+        hostages,
+        bodies,
+        bullets,
+        noiseRings,
+        rescueState,
+        switchState,
+        window
+    );
 
-    updateWindowTitle(window, player.currentFloor);
+    int gameState = GAME_START;
 
     sf::Clock clock;
 
@@ -1604,30 +1700,54 @@ int main() {
             }
         }
 
-        float dt = clock.restart().asSeconds();
-        if (dt > 0.05f) {
-            dt = 0.05f;
+        float deltaTime = clock.restart().asSeconds();
+        if (deltaTime > MAX_FRAME_TIME) {
+            deltaTime = MAX_FRAME_TIME;
         }
 
-        if (!missionFailed && !missionComplete) {
-            handleFloorSwitching(player, floors, currentFloor, window, switchState, dt);
+        if (gameState == GAME_START) {
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Enter)) {
+                gameState = GAME_PLAYING;
+            }
+        } else if (gameState == GAME_PLAYING) {
+            handleFloorSwitching(player, floors, currentFloor, window, switchState, deltaTime);
 
             if (!switchState.elevatorPromptOpen && !switchState.stairsPromptOpen) {
-                movePlayer(player, currentFloor, dt);
-                bool rescuingHostage = updateHostageRescue(player, hostages, rescueState, dt);
+                movePlayer(player, currentFloor, deltaTime);
+                bool rescuingHostage = updateHostageRescue(player, hostages, rescueState, deltaTime);
                 if (!rescuingHostage) {
-                    handleSilentTakedown(player, guards, bodies, dt);
+                    handleSilentTakedown(player, guards, bodies, deltaTime);
                 }
-                handleShooting(player, bullets, guards, noiseRings, window, dt);
+                handleShooting(player, bullets, guards, noiseRings, window, deltaTime);
             }
 
-            if (allHostagesFreed(hostages)) {
-                missionComplete = true;
-            }
+            bool playerDied = false;
+            updateBullets(bullets, guards, bodies, player, currentFloor, playerDied, deltaTime);
+            updateNoiseRings(noiseRings, deltaTime);
+            updateGuards(guards, bodies, player, currentFloor, bullets, noiseRings, deltaTime);
 
-            updateBullets(bullets, guards, bodies, player, currentFloor, missionFailed, dt);
-            updateNoiseRings(noiseRings, dt);
-            updateGuards(guards, bodies, player, currentFloor, bullets, noiseRings, dt);
+            if (playerDied) {
+                gameState = GAME_FAILED;
+            } else if (allHostagesFreed(hostages)) {
+                gameState = GAME_COMPLETE;
+            }
+        } else {
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::R)) {
+                resetGame(
+                    player,
+                    floors,
+                    currentFloor,
+                    guards,
+                    hostages,
+                    bodies,
+                    bullets,
+                    noiseRings,
+                    rescueState,
+                    switchState,
+                    window
+                );
+                gameState = GAME_PLAYING;
+            }
         }
 
         window.clear(sf::Color(20, 22, 26));
@@ -1643,9 +1763,12 @@ int main() {
         drawTakedownPrompts(window, player, guards, fontPtr);
         drawHealthBar(window, player, fontPtr);
         drawHostageCounter(window, hostages, fontPtr);
-        if (missionFailed) {
+
+        if (gameState == GAME_START) {
+            drawStartScreen(window, fontPtr);
+        } else if (gameState == GAME_FAILED) {
             drawMissionFailed(window, fontPtr);
-        } else if (missionComplete) {
+        } else if (gameState == GAME_COMPLETE) {
             drawMissionComplete(window, fontPtr);
         } else {
             drawFloorPrompt(window, player, currentFloor, switchState, fontPtr);
