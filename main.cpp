@@ -3,66 +3,66 @@
 #include <string>
 #include <vector>
 
-const int NUM_FLOORS = 4;
-const int ROWS = 15;
-const int COLS = 20;
-const float TILE_SIZE = 40.0f;
-const unsigned int WINDOW_WIDTH = COLS * 40;
-const unsigned int WINDOW_HEIGHT = ROWS * 40;
+const int numFloors = 4;
+const int gridRows = 15;
+const int gridCols = 20;
+const float tileSize = 40.0f;
+const unsigned int windowWidth = gridCols * 40;
+const unsigned int windowHeight = gridRows * 40;
 
-const int TILE_FLOOR = 0;
-const int TILE_WALL = 1;
-const int TILE_STAIRS = 2;
-const int TILE_ELEVATOR = 3;
+const int tileFloor = 0;
+const int tileWall = 1;
+const int tileStairs = 2;
+const int tileElevator = 3;
 
-const int STATE_PATROL = 0;
-const int STATE_CHASE = 1;
-const int STATE_ATTACK = 2;
+const int statePatrol = 0;
+const int stateChase = 1;
+const int stateAttack = 2;
 
-const int GAME_START = 0;
-const int GAME_PLAYING = 1;
-const int GAME_FAILED = 2;
-const int GAME_COMPLETE = 3;
+const int gameStart = 0;
+const int gamePlaying = 1;
+const int gameFailed = 2;
+const int gameComplete = 3;
 
-const unsigned int TARGET_FPS = 60;
-const float MAX_FRAME_TIME = 0.05f;
-const float FLOOR_SWITCH_COOLDOWN = 0.35f;
+const unsigned int targetFps = 60;
+const float maxFrameTime = 0.05f;
+const float switchCooldown = 0.35f;
 
-const int PLAYER_START_ROW = 12;
-const int PLAYER_START_COL = 2;
-const float PLAYER_RADIUS = 12.0f;
-const float PLAYER_SPEED = 200.0f;
-const int PLAYER_MAX_HEALTH = 5;
-const float PLAYER_FIRE_COOLDOWN = 0.25f;
+const int playerStartRow = 12;
+const int playerStartCol = 2;
+const float playerRadius = 12.0f;
+const float playerSpeed = 200.0f;
+const int playerMaxHealth = 5;
+const float playerFireDelay = 0.25f;
 
-const float TAKEDOWN_COOLDOWN = 1.0f;
-const float TAKEDOWN_RANGE = 1.2f * TILE_SIZE;
-const float TAKEDOWN_BEHIND_DOT = -0.5f;
+const float takedownDelay = 1.0f;
+const float takedownRange = 1.2f * tileSize;
+const float takedownBehindDot = -0.5f;
 
-const float GUARD_RADIUS = 12.0f;
-const int GUARD_MAX_HEALTH = 3;
-const float GUARD_FLOOR1_HALL_SPEED = 75.0f;
-const float GUARD_FLOOR1_UPPER_SPEED = 70.0f;
-const float GUARD_FLOOR2_SPEED = 80.0f;
-const float GUARD_FLOOR3_SPEED = 75.0f;
-const float GUARD_CHASE_SPEED_MULTIPLIER = 1.65f;
-const float GUARD_FIRST_SHOT_DELAY = 0.35f;
-const float GUARD_FIRE_COOLDOWN = 1.0f;
-const float VISION_RANGE = 5.0f * TILE_SIZE;
-const float ATTACK_RANGE = 3.0f * TILE_SIZE;
-const float VISION_HALF_COS = 0.70710678f;
-const float VISION_HALF_ANGLE = 0.78539816f;
-const float CHASE_GIVE_UP_TIME = 4.0f;
+const float guardRadius = 12.0f;
+const int guardMaxHealth = 3;
+const float hallGuardSpeed = 75.0f;
+const float upperGuardSpeed = 70.0f;
+const float floor2GuardSpeed = 80.0f;
+const float floor3GuardSpeed = 75.0f;
+const float chaseSpeedScale = 1.65f;
+const float guardFirstShotDelay = 0.35f;
+const float guardFireDelay = 1.0f;
+const float visionRange = 5.0f * tileSize;
+const float attackRange = 3.0f * tileSize;
+const float visionHalfCos = 0.70710678f;
+const float visionHalfAngle = 0.78539816f;
+const float chaseGiveUpTime = 4.0f;
 
-const float BULLET_SPEED = 520.0f;
-const float GUARD_BULLET_SPEED = 400.0f;
-const float BULLET_RADIUS = 4.0f;
-const float NOISE_RADIUS = 6.0f * TILE_SIZE;
-const float NOISE_DISPLAY_TIME = 0.5f;
+const float bulletSpeed = 520.0f;
+const float guardBulletSpeed = 400.0f;
+const float bulletRadius = 4.0f;
+const float noiseRadius = 6.0f * tileSize;
+const float noiseShowTime = 0.5f;
 
-const float HOSTAGE_RADIUS = 12.0f;
-const float RESCUE_RANGE = 1.0f * TILE_SIZE;
-const float RESCUE_TIME_REQUIRED = 2.0f;
+const float hostageRadius = 12.0f;
+const float rescueRange = 1.0f * tileSize;
+const float rescueTime = 2.0f;
 
 struct TilePoint {
     int row;
@@ -76,8 +76,8 @@ struct Player {
     float speed;
     float facingX;
     float facingY;
-    float fireCooldown;
-    float takedownCooldown;
+    float fireTimer;
+    float takedownTimer;
     int health;
     int maxHealth;
     int currentFloor;
@@ -89,7 +89,7 @@ struct Guard {
     float radius;
     int floor;
     std::vector<TilePoint> patrolPoints;
-    int currentTarget;
+    int patrolIndex;
     float patrolSpeed;
     float chaseSpeed;
     float facingX;
@@ -99,7 +99,7 @@ struct Guard {
     float lastKnownX;
     float lastKnownY;
     float searchTimer;
-    float fireCooldown;
+    float fireTimer;
     bool alerted;
     bool alive;
 };
@@ -132,8 +132,8 @@ struct NoiseRing {
 };
 
 struct FloorSwitchState {
-    bool elevatorPromptOpen;
-    bool stairsPromptOpen;
+    bool elevatorOpen;
+    bool stairsOpen;
     float cooldown;
 };
 
@@ -151,11 +151,11 @@ struct RescueState {
 };
 
 float tileCenterX(int col) {
-    return (col + 0.5f) * TILE_SIZE;
+    return (col + 0.5f) * tileSize;
 }
 
 float tileCenterY(int row) {
-    return (row + 0.5f) * TILE_SIZE;
+    return (row + 0.5f) * tileSize;
 }
 
 void spawnBody(std::vector<Body>& bodies, const Guard& guard) {
@@ -172,26 +172,26 @@ Guard makeGuard(int floor, const std::vector<TilePoint>& patrolPoints, float pat
     Guard guard;
     guard.floor = floor;
     guard.patrolPoints = patrolPoints;
-    guard.radius = GUARD_RADIUS;
+    guard.radius = guardRadius;
     guard.patrolSpeed = patrolSpeed;
-    guard.chaseSpeed = patrolSpeed * GUARD_CHASE_SPEED_MULTIPLIER;
+    guard.chaseSpeed = patrolSpeed * chaseSpeedScale;
     guard.facingX = 1.0f;
     guard.facingY = 0.0f;
-    guard.health = GUARD_MAX_HEALTH;
-    guard.state = STATE_PATROL;
+    guard.health = guardMaxHealth;
+    guard.state = statePatrol;
     guard.searchTimer = 0.0f;
-    guard.fireCooldown = GUARD_FIRST_SHOT_DELAY;
+    guard.fireTimer = guardFirstShotDelay;
     guard.alerted = false;
     guard.alive = true;
 
     if (!patrolPoints.empty()) {
         guard.x = tileCenterX(patrolPoints[0].col);
         guard.y = tileCenterY(patrolPoints[0].row);
-        guard.currentTarget = patrolPoints.size() > 1 ? 1 : 0;
+        guard.patrolIndex = patrolPoints.size() > 1 ? 1 : 0;
     } else {
         guard.x = tileCenterX(1);
         guard.y = tileCenterY(1);
-        guard.currentTarget = 0;
+        guard.patrolIndex = 0;
     }
 
     guard.lastKnownX = guard.x;
@@ -208,7 +208,7 @@ void setupGuards(std::vector<Guard>& guards) {
     floor1HallwayRoute.push_back({6, 16});
     floor1HallwayRoute.push_back({8, 16});
     floor1HallwayRoute.push_back({8, 2});
-    guards.push_back(makeGuard(0, floor1HallwayRoute, GUARD_FLOOR1_HALL_SPEED));
+    guards.push_back(makeGuard(0, floor1HallwayRoute, hallGuardSpeed));
 
     std::vector<TilePoint> floor1UpperRoute;
     floor1UpperRoute.push_back({2, 8});
@@ -216,28 +216,28 @@ void setupGuards(std::vector<Guard>& guards) {
     floor1UpperRoute.push_back({3, 11});
     floor1UpperRoute.push_back({3, 16});
     floor1UpperRoute.push_back({3, 8});
-    guards.push_back(makeGuard(0, floor1UpperRoute, GUARD_FLOOR1_UPPER_SPEED));
+    guards.push_back(makeGuard(0, floor1UpperRoute, upperGuardSpeed));
 
     std::vector<TilePoint> floor2LoopRoute;
     floor2LoopRoute.push_back({2, 5});
     floor2LoopRoute.push_back({2, 13});
     floor2LoopRoute.push_back({9, 13});
     floor2LoopRoute.push_back({9, 5});
-    guards.push_back(makeGuard(1, floor2LoopRoute, GUARD_FLOOR2_SPEED));
+    guards.push_back(makeGuard(1, floor2LoopRoute, floor2GuardSpeed));
 
     std::vector<TilePoint> floor3CenterRoute;
     floor3CenterRoute.push_back({6, 6});
     floor3CenterRoute.push_back({6, 11});
     floor3CenterRoute.push_back({8, 11});
     floor3CenterRoute.push_back({8, 6});
-    guards.push_back(makeGuard(2, floor3CenterRoute, GUARD_FLOOR3_SPEED));
+    guards.push_back(makeGuard(2, floor3CenterRoute, floor3GuardSpeed));
 }
 
 Hostage makeHostage(int floorNumber, int tileRow, int tileCol) {
     Hostage hostage;
     hostage.x = tileCenterX(tileCol);
     hostage.y = tileCenterY(tileRow);
-    hostage.radius = HOSTAGE_RADIUS;
+    hostage.radius = hostageRadius;
     hostage.floor = floorNumber;
     hostage.freed = false;
     return hostage;
@@ -249,7 +249,7 @@ void setupHostages(std::vector<Hostage>& hostages) {
     hostages.push_back(makeHostage(2, 7, 8));
 }
 
-int findNearbyUnfreedHostage(const Player& player, const std::vector<Hostage>& hostages) {
+int findNearbyHostage(const Player& player, const std::vector<Hostage>& hostages) {
     for (std::size_t i = 0; i < hostages.size(); i++) {
         if (hostages[i].freed || hostages[i].floor != player.currentFloor) {
             continue;
@@ -259,7 +259,7 @@ int findNearbyUnfreedHostage(const Player& player, const std::vector<Hostage>& h
         float deltaY = player.y - hostages[i].y;
         float distance = std::sqrt(deltaX * deltaX + deltaY * deltaY);
 
-        if (distance <= RESCUE_RANGE) {
+        if (distance <= rescueRange) {
             return static_cast<int>(i);
         }
     }
@@ -273,7 +273,7 @@ bool updateHostageRescue(
     RescueState& rescueState,
     float deltaTime
 ) {
-    int nearbyIndex = findNearbyUnfreedHostage(player, hostages);
+    int nearbyIndex = findNearbyHostage(player, hostages);
     bool holdingRescueKey = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::E);
 
     if (nearbyIndex == -1 || !holdingRescueKey) {
@@ -289,7 +289,7 @@ bool updateHostageRescue(
 
     rescueState.timer += deltaTime;
 
-    if (rescueState.timer >= RESCUE_TIME_REQUIRED) {
+    if (rescueState.timer >= rescueTime) {
         hostages[nearbyIndex].freed = true;
         rescueState.hostageIndex = -1;
         rescueState.timer = 0.0f;
@@ -315,22 +315,22 @@ bool allHostagesFreed(const std::vector<Hostage>& hostages) {
     return countFreedHostages(hostages) == static_cast<int>(hostages.size());
 }
 
-int getTileAt(int (*floorGrid)[COLS], int row, int col) {
-    if (row < 0 || row >= ROWS || col < 0 || col >= COLS) {
-        return TILE_WALL;
+int getTileAt(int (*floorGrid)[gridCols], int row, int col) {
+    if (row < 0 || row >= gridRows || col < 0 || col >= gridCols) {
+        return tileWall;
     }
     return floorGrid[row][col];
 }
 
-bool isWallTile(int (*floorGrid)[COLS], int row, int col) {
-    return getTileAt(floorGrid, row, col) == TILE_WALL;
+bool isWallTile(int (*floorGrid)[gridCols], int row, int col) {
+    return getTileAt(floorGrid, row, col) == tileWall;
 }
 
-bool collidesWithWall(int (*floorGrid)[COLS], float x, float y, float radius) {
-    int leftCol = static_cast<int>((x - radius) / TILE_SIZE);
-    int rightCol = static_cast<int>((x + radius) / TILE_SIZE);
-    int topRow = static_cast<int>((y - radius) / TILE_SIZE);
-    int bottomRow = static_cast<int>((y + radius) / TILE_SIZE);
+bool collidesWithWall(int (*floorGrid)[gridCols], float x, float y, float radius) {
+    int leftCol = static_cast<int>((x - radius) / tileSize);
+    int rightCol = static_cast<int>((x + radius) / tileSize);
+    int topRow = static_cast<int>((y - radius) / tileSize);
+    int bottomRow = static_cast<int>((y + radius) / tileSize);
 
     if (isWallTile(floorGrid, topRow, leftCol)) return true;
     if (isWallTile(floorGrid, topRow, rightCol)) return true;
@@ -340,7 +340,7 @@ bool collidesWithWall(int (*floorGrid)[COLS], float x, float y, float radius) {
     return false;
 }
 
-bool hasLineOfSight(int (*floorGrid)[COLS], float x1, float y1, float x2, float y2) {
+bool hasLineOfSight(int (*floorGrid)[gridCols], float x1, float y1, float x2, float y2) {
     float dx = x2 - x1;
     float dy = y2 - y1;
     float distance = std::sqrt(dx * dx + dy * dy);
@@ -358,8 +358,8 @@ bool hasLineOfSight(int (*floorGrid)[COLS], float x1, float y1, float x2, float 
     for (int i = 1; i <= steps; i++) {
         cx += stepX;
         cy += stepY;
-        int row = static_cast<int>(cy / TILE_SIZE);
-        int col = static_cast<int>(cx / TILE_SIZE);
+        int row = static_cast<int>(cy / tileSize);
+        int col = static_cast<int>(cx / tileSize);
         if (isWallTile(floorGrid, row, col)) {
             return false;
         }
@@ -368,12 +368,12 @@ bool hasLineOfSight(int (*floorGrid)[COLS], float x1, float y1, float x2, float 
     return true;
 }
 
-bool canGuardSeePoint(const Guard& guard, float targetX, float targetY, int (*floorGrid)[COLS]) {
+bool canGuardSeePoint(const Guard& guard, float targetX, float targetY, int (*floorGrid)[gridCols]) {
     float dx = targetX - guard.x;
     float dy = targetY - guard.y;
     float distance = std::sqrt(dx * dx + dy * dy);
 
-    if (distance > VISION_RANGE) {
+    if (distance > visionRange) {
         return false;
     }
 
@@ -381,7 +381,7 @@ bool canGuardSeePoint(const Guard& guard, float targetX, float targetY, int (*fl
         float dirX = dx / distance;
         float dirY = dy / distance;
         float dot = guard.facingX * dirX + guard.facingY * dirY;
-        if (dot < VISION_HALF_COS) {
+        if (dot < visionHalfCos) {
             return false;
         }
     }
@@ -389,14 +389,14 @@ bool canGuardSeePoint(const Guard& guard, float targetX, float targetY, int (*fl
     return hasLineOfSight(floorGrid, guard.x, guard.y, targetX, targetY);
 }
 
-bool canGuardSeePlayer(const Guard& guard, const Player& player, int (*floorGrid)[COLS]) {
+bool canGuardSeePlayer(const Guard& guard, const Player& player, int (*floorGrid)[gridCols]) {
     if (guard.floor != player.currentFloor) {
         return false;
     }
     return canGuardSeePoint(guard, player.x, player.y, floorGrid);
 }
 
-bool canGuardSeeBody(const Guard& guard, const Body& body, int (*floorGrid)[COLS]) {
+bool canGuardSeeBody(const Guard& guard, const Body& body, int (*floorGrid)[gridCols]) {
     if (guard.floor != body.floor) {
         return false;
     }
@@ -407,7 +407,7 @@ bool canTakedownGuard(const Player& player, const Guard& guard) {
     if (!guard.alive || guard.floor != player.currentFloor) {
         return false;
     }
-    if (guard.state != STATE_PATROL || guard.alerted) {
+    if (guard.state != statePatrol || guard.alerted) {
         return false;
     }
 
@@ -415,7 +415,7 @@ bool canTakedownGuard(const Player& player, const Guard& guard) {
     float dy = player.y - guard.y;
     float distance = std::sqrt(dx * dx + dy * dy);
 
-    if (distance > TAKEDOWN_RANGE || distance < 0.001f) {
+    if (distance > takedownRange || distance < 0.001f) {
         return false;
     }
 
@@ -423,7 +423,7 @@ bool canTakedownGuard(const Player& player, const Guard& guard) {
     float dirY = dy / distance;
     float dot = guard.facingX * dirX + guard.facingY * dirY;
 
-    return dot <= TAKEDOWN_BEHIND_DOT;
+    return dot <= takedownBehindDot;
 }
 
 void handleSilentTakedown(
@@ -432,14 +432,14 @@ void handleSilentTakedown(
     std::vector<Body>& bodies,
     float dt
 ) {
-    if (player.takedownCooldown > 0.0f) {
-        player.takedownCooldown -= dt;
-        if (player.takedownCooldown < 0.0f) {
-            player.takedownCooldown = 0.0f;
+    if (player.takedownTimer > 0.0f) {
+        player.takedownTimer -= dt;
+        if (player.takedownTimer < 0.0f) {
+            player.takedownTimer = 0.0f;
         }
     }
 
-    if (player.takedownCooldown > 0.0f) {
+    if (player.takedownTimer > 0.0f) {
         return;
     }
 
@@ -449,7 +449,7 @@ void handleSilentTakedown(
             if (canTakedownGuard(player, guard)) {
                 guard.alive = false;
                 spawnBody(bodies, guard);
-                player.takedownCooldown = TAKEDOWN_COOLDOWN;
+                player.takedownTimer = takedownDelay;
                 return;
             }
         }
@@ -487,27 +487,27 @@ void updateWindowTitle(sf::RenderWindow& window, int currentFloor) {
 
 void switchFloor(
     Player& player,
-    int floors[NUM_FLOORS][ROWS][COLS],
-    int (*&currentFloor)[COLS],
+    int floors[numFloors][gridRows][gridCols],
+    int (*&currentFloor)[gridCols],
     sf::RenderWindow& window,
     FloorSwitchState& switchState,
     int targetFloor
 ) {
-    if (targetFloor < 0 || targetFloor >= NUM_FLOORS) {
+    if (targetFloor < 0 || targetFloor >= numFloors) {
         return;
     }
     player.currentFloor = targetFloor;
     currentFloor = floors[player.currentFloor];
-    switchState.elevatorPromptOpen = false;
-    switchState.stairsPromptOpen = false;
-    switchState.cooldown = FLOOR_SWITCH_COOLDOWN;
+    switchState.elevatorOpen = false;
+    switchState.stairsOpen = false;
+    switchState.cooldown = switchCooldown;
     updateWindowTitle(window, player.currentFloor);
 }
 
 void handleFloorSwitching(
     Player& player,
-    int floors[NUM_FLOORS][ROWS][COLS],
-    int (*&currentFloor)[COLS],
+    int floors[numFloors][gridRows][gridCols],
+    int (*&currentFloor)[gridCols],
     sf::RenderWindow& window,
     FloorSwitchState& switchState,
     float dt
@@ -519,7 +519,7 @@ void handleFloorSwitching(
         }
     }
 
-    if (switchState.elevatorPromptOpen) {
+    if (switchState.elevatorOpen) {
         if (switchState.cooldown <= 0.0f) {
             if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Num1)) {
                 switchFloor(player, floors, currentFloor, window, switchState, 0);
@@ -533,35 +533,35 @@ void handleFloorSwitching(
                 sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Escape) ||
                 sf::Keyboard::isKeyPressed(sf::Keyboard::Key::E)
             ) {
-                switchState.elevatorPromptOpen = false;
-                switchState.cooldown = FLOOR_SWITCH_COOLDOWN;
+                switchState.elevatorOpen = false;
+                switchState.cooldown = switchCooldown;
             }
         }
         return;
     }
 
-    if (switchState.stairsPromptOpen) {
+    if (switchState.stairsOpen) {
         if (switchState.cooldown <= 0.0f) {
             if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W)) {
-                if (player.currentFloor < NUM_FLOORS - 1) {
+                if (player.currentFloor < numFloors - 1) {
                     switchFloor(player, floors, currentFloor, window, switchState, player.currentFloor + 1);
                 } else {
-                    switchState.stairsPromptOpen = false;
-                    switchState.cooldown = FLOOR_SWITCH_COOLDOWN;
+                    switchState.stairsOpen = false;
+                    switchState.cooldown = switchCooldown;
                 }
             } else if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::S)) {
                 if (player.currentFloor > 0) {
                     switchFloor(player, floors, currentFloor, window, switchState, player.currentFloor - 1);
                 } else {
-                    switchState.stairsPromptOpen = false;
-                    switchState.cooldown = FLOOR_SWITCH_COOLDOWN;
+                    switchState.stairsOpen = false;
+                    switchState.cooldown = switchCooldown;
                 }
             } else if (
                 sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Escape) ||
                 sf::Keyboard::isKeyPressed(sf::Keyboard::Key::E)
             ) {
-                switchState.stairsPromptOpen = false;
-                switchState.cooldown = FLOOR_SWITCH_COOLDOWN;
+                switchState.stairsOpen = false;
+                switchState.cooldown = switchCooldown;
             }
         }
         return;
@@ -571,36 +571,36 @@ void handleFloorSwitching(
         return;
     }
 
-    int playerRow = static_cast<int>(player.y / TILE_SIZE);
-    int playerCol = static_cast<int>(player.x / TILE_SIZE);
+    int playerRow = static_cast<int>(player.y / tileSize);
+    int playerCol = static_cast<int>(player.x / tileSize);
     int standingTile = getTileAt(currentFloor, playerRow, playerCol);
 
     if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::E)) {
-        if (standingTile == TILE_STAIRS) {
+        if (standingTile == tileStairs) {
             if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W)) {
-                if (player.currentFloor < NUM_FLOORS - 1) {
+                if (player.currentFloor < numFloors - 1) {
                     switchFloor(player, floors, currentFloor, window, switchState, player.currentFloor + 1);
                 } else {
-                    switchState.cooldown = FLOOR_SWITCH_COOLDOWN;
+                    switchState.cooldown = switchCooldown;
                 }
             } else if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::S)) {
                 if (player.currentFloor > 0) {
                     switchFloor(player, floors, currentFloor, window, switchState, player.currentFloor - 1);
                 } else {
-                    switchState.cooldown = FLOOR_SWITCH_COOLDOWN;
+                    switchState.cooldown = switchCooldown;
                 }
             } else {
-                switchState.stairsPromptOpen = true;
-                switchState.cooldown = FLOOR_SWITCH_COOLDOWN;
+                switchState.stairsOpen = true;
+                switchState.cooldown = switchCooldown;
             }
-        } else if (standingTile == TILE_ELEVATOR) {
-            switchState.elevatorPromptOpen = true;
-            switchState.cooldown = FLOOR_SWITCH_COOLDOWN;
+        } else if (standingTile == tileElevator) {
+            switchState.elevatorOpen = true;
+            switchState.cooldown = switchCooldown;
         }
     }
 }
 
-void movePlayer(Player& player, int (*floorGrid)[COLS], float dt) {
+void movePlayer(Player& player, int (*floorGrid)[gridCols], float dt) {
     float dx = 0.0f;
     float dy = 0.0f;
 
@@ -674,14 +674,14 @@ void handleShooting(
     const sf::RenderWindow& window,
     float dt
 ) {
-    if (player.fireCooldown > 0.0f) {
-        player.fireCooldown -= dt;
-        if (player.fireCooldown < 0.0f) {
-            player.fireCooldown = 0.0f;
+    if (player.fireTimer > 0.0f) {
+        player.fireTimer -= dt;
+        if (player.fireTimer < 0.0f) {
+            player.fireTimer = 0.0f;
         }
     }
 
-    if (player.fireCooldown > 0.0f || !window.hasFocus()) {
+    if (player.fireTimer > 0.0f || !window.hasFocus()) {
         return;
     }
 
@@ -693,10 +693,10 @@ void handleShooting(
         Bullet bullet;
         bullet.dirX = player.facingX;
         bullet.dirY = player.facingY;
-        bullet.x = player.x + bullet.dirX * (player.radius + BULLET_RADIUS + 2.0f);
-        bullet.y = player.y + bullet.dirY * (player.radius + BULLET_RADIUS + 2.0f);
-        bullet.speed = BULLET_SPEED;
-        bullet.radius = BULLET_RADIUS;
+        bullet.x = player.x + bullet.dirX * (player.radius + bulletRadius + 2.0f);
+        bullet.y = player.y + bullet.dirY * (player.radius + bulletRadius + 2.0f);
+        bullet.speed = bulletSpeed;
+        bullet.radius = bulletRadius;
         bullet.floor = player.currentFloor;
         bullet.fromPlayer = true;
         bullets.push_back(bullet);
@@ -704,14 +704,14 @@ void handleShooting(
         NoiseRing ring;
         ring.x = player.x;
         ring.y = player.y;
-        ring.radius = NOISE_RADIUS;
+        ring.radius = noiseRadius;
         ring.floor = player.currentFloor;
-        ring.timeLeft = NOISE_DISPLAY_TIME;
+        ring.timeLeft = noiseShowTime;
         noiseRings.push_back(ring);
 
-        checkNoise(guards, player.x, player.y, NOISE_RADIUS, player.currentFloor, -1);
+        checkNoise(guards, player.x, player.y, noiseRadius, player.currentFloor, -1);
 
-        player.fireCooldown = PLAYER_FIRE_COOLDOWN;
+        player.fireTimer = playerFireDelay;
     }
 }
 
@@ -720,7 +720,7 @@ void updateBullets(
     std::vector<Guard>& guards,
     std::vector<Body>& bodies,
     Player& player,
-    int (*floorGrid)[COLS],
+    int (*floorGrid)[gridCols],
     bool& gameOver,
     float dt
 ) {
@@ -739,9 +739,9 @@ void updateBullets(
 
         if (
             bullet.x < 0.0f ||
-            bullet.x > static_cast<float>(WINDOW_WIDTH) ||
+            bullet.x > static_cast<float>(windowWidth) ||
             bullet.y < 0.0f ||
-            bullet.y > static_cast<float>(WINDOW_HEIGHT)
+            bullet.y > static_cast<float>(windowHeight)
         ) {
             removeBullet = true;
         } else if (collidesWithWall(floorGrid, bullet.x, bullet.y, bullet.radius)) {
@@ -805,7 +805,7 @@ void updateGuardState(
     Guard& guard,
     const Player& player,
     std::vector<Body>& bodies,
-    int (*floorGrid)[COLS],
+    int (*floorGrid)[gridCols],
     float dt
 ) {
     bool seesPlayer = canGuardSeePlayer(guard, player, floorGrid);
@@ -819,12 +819,12 @@ void updateGuardState(
         guard.searchTimer = 0.0f;
     }
 
-    if (guard.state == STATE_PATROL) {
+    if (guard.state == statePatrol) {
         if (seesPlayer) {
-            guard.state = STATE_CHASE;
+            guard.state = stateChase;
             guard.searchTimer = 0.0f;
         } else if (guard.alerted) {
-            guard.state = STATE_CHASE;
+            guard.state = stateChase;
             guard.searchTimer = 0.0f;
         } else {
             for (std::size_t b = 0; b < bodies.size(); b++) {
@@ -834,15 +834,15 @@ void updateGuardState(
                     guard.lastKnownX = bodies[b].x;
                     guard.lastKnownY = bodies[b].y;
                     guard.searchTimer = 0.0f;
-                    guard.state = STATE_CHASE;
+                    guard.state = stateChase;
                     break;
                 }
             }
         }
-    } else if (guard.state == STATE_CHASE) {
-        if (seesPlayer && distToPlayer <= ATTACK_RANGE) {
-            guard.state = STATE_ATTACK;
-            guard.fireCooldown = GUARD_FIRST_SHOT_DELAY;
+    } else if (guard.state == stateChase) {
+        if (seesPlayer && distToPlayer <= attackRange) {
+            guard.state = stateAttack;
+            guard.fireTimer = guardFirstShotDelay;
         } else if (!seesPlayer) {
             float dxTarget = guard.lastKnownX - guard.x;
             float dyTarget = guard.lastKnownY - guard.y;
@@ -850,27 +850,27 @@ void updateGuardState(
 
             if (distToTarget <= 14.0f) {
                 guard.searchTimer += dt;
-                if (guard.searchTimer >= CHASE_GIVE_UP_TIME) {
+                if (guard.searchTimer >= chaseGiveUpTime) {
                     guard.alerted = false;
                     guard.searchTimer = 0.0f;
-                    guard.state = STATE_PATROL;
-                    guard.currentTarget = findNearestPatrolPoint(guard);
+                    guard.state = statePatrol;
+                    guard.patrolIndex = findNearestPatrolPoint(guard);
                 }
             }
         }
-    } else if (guard.state == STATE_ATTACK) {
-        if (!seesPlayer || distToPlayer > ATTACK_RANGE) {
-            guard.state = STATE_CHASE;
+    } else if (guard.state == stateAttack) {
+        if (!seesPlayer || distToPlayer > attackRange) {
+            guard.state = stateChase;
         }
     }
 }
 
-void updatePatrol(Guard& guard, int (*floorGrid)[COLS], float dt) {
+void updatePatrol(Guard& guard, int (*floorGrid)[gridCols], float dt) {
     if (guard.patrolPoints.empty()) {
         return;
     }
 
-    TilePoint targetTile = guard.patrolPoints[guard.currentTarget];
+    TilePoint targetTile = guard.patrolPoints[guard.patrolIndex];
     float targetX = tileCenterX(targetTile.col);
     float targetY = tileCenterY(targetTile.row);
 
@@ -884,7 +884,7 @@ void updatePatrol(Guard& guard, int (*floorGrid)[COLS], float dt) {
             guard.x = targetX;
             guard.y = targetY;
         }
-        guard.currentTarget = (guard.currentTarget + 1) % static_cast<int>(guard.patrolPoints.size());
+        guard.patrolIndex = (guard.patrolIndex + 1) % static_cast<int>(guard.patrolPoints.size());
     } else {
         float dirX = dx / distance;
         float dirY = dy / distance;
@@ -903,7 +903,7 @@ void updatePatrol(Guard& guard, int (*floorGrid)[COLS], float dt) {
     }
 }
 
-void updateChase(Guard& guard, int (*floorGrid)[COLS], float dt) {
+void updateChase(Guard& guard, int (*floorGrid)[gridCols], float dt) {
     float dx = guard.lastKnownX - guard.x;
     float dy = guard.lastKnownY - guard.y;
     float distance = std::sqrt(dx * dx + dy * dy);
@@ -935,11 +935,11 @@ void updateChase(Guard& guard, int (*floorGrid)[COLS], float dt) {
     float movedY = guard.y - prevY;
     if (movedX * movedX + movedY * movedY < 0.05f) {
         guard.searchTimer += dt;
-        if (guard.searchTimer >= CHASE_GIVE_UP_TIME) {
+        if (guard.searchTimer >= chaseGiveUpTime) {
             guard.alerted = false;
             guard.searchTimer = 0.0f;
-            guard.state = STATE_PATROL;
-            guard.currentTarget = findNearestPatrolPoint(guard);
+            guard.state = statePatrol;
+            guard.patrolIndex = findNearestPatrolPoint(guard);
         }
     }
 }
@@ -962,18 +962,18 @@ void updateAttack(
         guard.facingY = dy / distance;
     }
 
-    if (guard.fireCooldown > 0.0f) {
-        guard.fireCooldown -= dt;
+    if (guard.fireTimer > 0.0f) {
+        guard.fireTimer -= dt;
     }
 
-    if (guard.fireCooldown <= 0.0f) {
+    if (guard.fireTimer <= 0.0f) {
         Bullet bullet;
         bullet.dirX = guard.facingX;
         bullet.dirY = guard.facingY;
-        bullet.x = guard.x + bullet.dirX * (guard.radius + BULLET_RADIUS + 2.0f);
-        bullet.y = guard.y + bullet.dirY * (guard.radius + BULLET_RADIUS + 2.0f);
-        bullet.speed = GUARD_BULLET_SPEED;
-        bullet.radius = BULLET_RADIUS;
+        bullet.x = guard.x + bullet.dirX * (guard.radius + bulletRadius + 2.0f);
+        bullet.y = guard.y + bullet.dirY * (guard.radius + bulletRadius + 2.0f);
+        bullet.speed = guardBulletSpeed;
+        bullet.radius = bulletRadius;
         bullet.floor = guard.floor;
         bullet.fromPlayer = false;
         bullets.push_back(bullet);
@@ -981,14 +981,14 @@ void updateAttack(
         NoiseRing ring;
         ring.x = guard.x;
         ring.y = guard.y;
-        ring.radius = NOISE_RADIUS;
+        ring.radius = noiseRadius;
         ring.floor = guard.floor;
-        ring.timeLeft = NOISE_DISPLAY_TIME;
+        ring.timeLeft = noiseShowTime;
         noiseRings.push_back(ring);
 
-        checkNoise(guards, guard.x, guard.y, NOISE_RADIUS, guard.floor, guardIndex);
+        checkNoise(guards, guard.x, guard.y, noiseRadius, guard.floor, guardIndex);
 
-        guard.fireCooldown = GUARD_FIRE_COOLDOWN;
+        guard.fireTimer = guardFireDelay;
     }
 }
 
@@ -996,7 +996,7 @@ void updateGuards(
     std::vector<Guard>& guards,
     std::vector<Body>& bodies,
     const Player& player,
-    int (*floorGrid)[COLS],
+    int (*floorGrid)[gridCols],
     std::vector<Bullet>& bullets,
     std::vector<NoiseRing>& noiseRings,
     float dt
@@ -1009,30 +1009,30 @@ void updateGuards(
 
         updateGuardState(guard, player, bodies, floorGrid, dt);
 
-        if (guard.state == STATE_PATROL) {
+        if (guard.state == statePatrol) {
             updatePatrol(guard, floorGrid, dt);
-        } else if (guard.state == STATE_CHASE) {
+        } else if (guard.state == stateChase) {
             updateChase(guard, floorGrid, dt);
-        } else if (guard.state == STATE_ATTACK) {
+        } else if (guard.state == stateAttack) {
             updateAttack(guard, static_cast<int>(i), player, bullets, guards, noiseRings, dt);
         }
     }
 }
 
-void drawFloor(sf::RenderWindow& window, int (*floorGrid)[COLS]) {
-    sf::RectangleShape tile({TILE_SIZE, TILE_SIZE});
+void drawFloor(sf::RenderWindow& window, int (*floorGrid)[gridCols]) {
+    sf::RectangleShape tile({tileSize, tileSize});
     tile.setOutlineThickness(-1.0f);
     tile.setOutlineColor(sf::Color(25, 28, 34));
 
-    for (int r = 0; r < ROWS; r++) {
-        for (int c = 0; c < COLS; c++) {
-            tile.setPosition({c * TILE_SIZE, r * TILE_SIZE});
+    for (int r = 0; r < gridRows; r++) {
+        for (int c = 0; c < gridCols; c++) {
+            tile.setPosition({c * tileSize, r * tileSize});
 
-            if (floorGrid[r][c] == TILE_WALL) {
+            if (floorGrid[r][c] == tileWall) {
                 tile.setFillColor(sf::Color(70, 78, 92));
-            } else if (floorGrid[r][c] == TILE_STAIRS) {
+            } else if (floorGrid[r][c] == tileStairs) {
                 tile.setFillColor(sf::Color(180, 140, 50));
-            } else if (floorGrid[r][c] == TILE_ELEVATOR) {
+            } else if (floorGrid[r][c] == tileElevator) {
                 tile.setFillColor(sf::Color(55, 145, 170));
             } else {
                 tile.setFillColor(sf::Color(38, 42, 50));
@@ -1064,7 +1064,7 @@ void drawGuardVision(
     sf::RenderWindow& window,
     const std::vector<Guard>& guards,
     int currentFloorIndex,
-    int (*floorGrid)[COLS]
+    int (*floorGrid)[gridCols]
 ) {
     const int rayCount = 16;
 
@@ -1078,9 +1078,9 @@ void drawGuardVision(
         sf::VertexArray cone(sf::PrimitiveType::TriangleFan, rayCount + 2);
 
         sf::Color coneColor(255, 235, 120, 42);
-        if (guard.state == STATE_CHASE) {
+        if (guard.state == stateChase) {
             coneColor = sf::Color(255, 155, 60, 52);
-        } else if (guard.state == STATE_ATTACK) {
+        } else if (guard.state == stateAttack) {
             coneColor = sf::Color(255, 65, 65, 65);
         }
 
@@ -1089,7 +1089,7 @@ void drawGuardVision(
 
         for (int r = 0; r <= rayCount; r++) {
             float fraction = static_cast<float>(r) / static_cast<float>(rayCount);
-            float angle = baseAngle - VISION_HALF_ANGLE + fraction * (2.0f * VISION_HALF_ANGLE);
+            float angle = baseAngle - visionHalfAngle + fraction * (2.0f * visionHalfAngle);
             float dirX = std::cos(angle);
             float dirY = std::sin(angle);
 
@@ -1097,11 +1097,11 @@ void drawGuardVision(
             float hitY = guard.y;
             float stepSize = 6.0f;
 
-            for (float dist = stepSize; dist <= VISION_RANGE; dist += stepSize) {
+            for (float dist = stepSize; dist <= visionRange; dist += stepSize) {
                 float testX = guard.x + dirX * dist;
                 float testY = guard.y + dirY * dist;
-                int row = static_cast<int>(testY / TILE_SIZE);
-                int col = static_cast<int>(testX / TILE_SIZE);
+                int row = static_cast<int>(testY / tileSize);
+                int col = static_cast<int>(testX / tileSize);
                 if (isWallTile(floorGrid, row, col)) {
                     break;
                 }
@@ -1124,7 +1124,7 @@ void drawNoiseRings(sf::RenderWindow& window, const std::vector<NoiseRing>& nois
             continue;
         }
 
-        float fade = ring.timeLeft / NOISE_DISPLAY_TIME;
+        float fade = ring.timeLeft / noiseShowTime;
         if (fade < 0.0f) {
             fade = 0.0f;
         }
@@ -1186,11 +1186,11 @@ void drawGuards(sf::RenderWindow& window, const std::vector<Guard>& guards, int 
         body.setOrigin({guard.radius, guard.radius});
         body.setPosition({guard.x, guard.y});
 
-        if (guard.state == STATE_ATTACK) {
+        if (guard.state == stateAttack) {
             body.setFillColor(sf::Color(255, 40, 40));
             body.setOutlineThickness(2.5f);
             body.setOutlineColor(sf::Color(255, 255, 255));
-        } else if (guard.state == STATE_CHASE) {
+        } else if (guard.state == stateChase) {
             body.setFillColor(sf::Color(235, 135, 40));
         } else {
             body.setFillColor(sf::Color(210, 55, 55));
@@ -1215,7 +1215,7 @@ void drawTakedownPrompts(
     const std::vector<Guard>& guards,
     const sf::Font* font
 ) {
-    if (player.takedownCooldown > 0.0f) {
+    if (player.takedownTimer > 0.0f) {
         return;
     }
 
@@ -1281,12 +1281,12 @@ void drawHealthBar(sf::RenderWindow& window, const Player& player, const sf::Fon
 }
 
 void drawStartScreen(sf::RenderWindow& window, const sf::Font* font) {
-    sf::RectangleShape overlay({static_cast<float>(WINDOW_WIDTH), static_cast<float>(WINDOW_HEIGHT)});
+    sf::RectangleShape overlay({static_cast<float>(windowWidth), static_cast<float>(windowHeight)});
     overlay.setFillColor(sf::Color(14, 18, 24, 235));
     window.draw(overlay);
 
     sf::RectangleShape panel({520.0f, 320.0f});
-    panel.setPosition({(WINDOW_WIDTH - 520.0f) / 2.0f, (WINDOW_HEIGHT - 320.0f) / 2.0f});
+    panel.setPosition({(windowWidth - 520.0f) / 2.0f, (windowHeight - 320.0f) / 2.0f});
     panel.setFillColor(sf::Color(24, 30, 38, 245));
     panel.setOutlineThickness(2.0f);
     panel.setOutlineColor(sf::Color(90, 200, 130));
@@ -1324,12 +1324,12 @@ void drawStartScreen(sf::RenderWindow& window, const sf::Font* font) {
 }
 
 void drawMissionFailed(sf::RenderWindow& window, const sf::Font* font) {
-    sf::RectangleShape overlay({static_cast<float>(WINDOW_WIDTH), static_cast<float>(WINDOW_HEIGHT)});
+    sf::RectangleShape overlay({static_cast<float>(windowWidth), static_cast<float>(windowHeight)});
     overlay.setFillColor(sf::Color(10, 10, 14, 175));
     window.draw(overlay);
 
     sf::RectangleShape box({360.0f, 120.0f});
-    box.setPosition({(WINDOW_WIDTH - 360.0f) / 2.0f, (WINDOW_HEIGHT - 120.0f) / 2.0f});
+    box.setPosition({(windowWidth - 360.0f) / 2.0f, (windowHeight - 120.0f) / 2.0f});
     box.setFillColor(sf::Color(28, 16, 18, 240));
     box.setOutlineThickness(3.0f);
     box.setOutlineColor(sf::Color(230, 55, 55));
@@ -1395,7 +1395,7 @@ void drawRescueBar(
     background.setOutlineColor(sf::Color(220, 225, 235));
     window.draw(background);
 
-    float progress = rescueState.timer / RESCUE_TIME_REQUIRED;
+    float progress = rescueState.timer / rescueTime;
     if (progress > 1.0f) {
         progress = 1.0f;
     }
@@ -1426,12 +1426,12 @@ void drawHostageCounter(
 }
 
 void drawMissionComplete(sf::RenderWindow& window, const sf::Font* font) {
-    sf::RectangleShape overlay({static_cast<float>(WINDOW_WIDTH), static_cast<float>(WINDOW_HEIGHT)});
+    sf::RectangleShape overlay({static_cast<float>(windowWidth), static_cast<float>(windowHeight)});
     overlay.setFillColor(sf::Color(10, 14, 12, 175));
     window.draw(overlay);
 
     sf::RectangleShape box({380.0f, 120.0f});
-    box.setPosition({(WINDOW_WIDTH - 380.0f) / 2.0f, (WINDOW_HEIGHT - 120.0f) / 2.0f});
+    box.setPosition({(windowWidth - 380.0f) / 2.0f, (windowHeight - 120.0f) / 2.0f});
     box.setFillColor(sf::Color(16, 30, 22, 240));
     box.setOutlineThickness(3.0f);
     box.setOutlineColor(sf::Color(70, 210, 110));
@@ -1452,8 +1452,8 @@ void drawMissionComplete(sf::RenderWindow& window, const sf::Font* font) {
 
 void resetGame(
     Player& player,
-    int floors[NUM_FLOORS][ROWS][COLS],
-    int (*&currentFloor)[COLS],
+    int floors[numFloors][gridRows][gridCols],
+    int (*&currentFloor)[gridCols],
     std::vector<Guard>& guards,
     std::vector<Hostage>& hostages,
     std::vector<Body>& bodies,
@@ -1463,16 +1463,16 @@ void resetGame(
     FloorSwitchState& switchState,
     sf::RenderWindow& window
 ) {
-    player.x = tileCenterX(PLAYER_START_COL);
-    player.y = tileCenterY(PLAYER_START_ROW);
-    player.radius = PLAYER_RADIUS;
-    player.speed = PLAYER_SPEED;
+    player.x = tileCenterX(playerStartCol);
+    player.y = tileCenterY(playerStartRow);
+    player.radius = playerRadius;
+    player.speed = playerSpeed;
     player.facingX = 1.0f;
     player.facingY = 0.0f;
-    player.fireCooldown = 0.0f;
-    player.takedownCooldown = 0.0f;
-    player.maxHealth = PLAYER_MAX_HEALTH;
-    player.health = PLAYER_MAX_HEALTH;
+    player.fireTimer = 0.0f;
+    player.takedownTimer = 0.0f;
+    player.maxHealth = playerMaxHealth;
+    player.health = playerMaxHealth;
     player.currentFloor = 0;
 
     currentFloor = floors[player.currentFloor];
@@ -1486,8 +1486,8 @@ void resetGame(
     rescueState.hostageIndex = -1;
     rescueState.timer = 0.0f;
 
-    switchState.elevatorPromptOpen = false;
-    switchState.stairsPromptOpen = false;
+    switchState.elevatorOpen = false;
+    switchState.stairsOpen = false;
     switchState.cooldown = 0.0f;
 
     updateWindowTitle(window, player.currentFloor);
@@ -1496,13 +1496,13 @@ void resetGame(
 void drawFloorPrompt(
     sf::RenderWindow& window,
     const Player& player,
-    int (*currentFloor)[COLS],
+    int (*currentFloor)[gridCols],
     const FloorSwitchState& switchState,
     const sf::Font* font
 ) {
-    if (switchState.elevatorPromptOpen) {
+    if (switchState.elevatorOpen) {
         sf::RectangleShape panel({420.0f, 110.0f});
-        panel.setPosition({(WINDOW_WIDTH - 420.0f) / 2.0f, WINDOW_HEIGHT - 140.0f});
+        panel.setPosition({(windowWidth - 420.0f) / 2.0f, windowHeight - 140.0f});
         panel.setFillColor(sf::Color(18, 22, 28, 235));
         panel.setOutlineThickness(2.0f);
         panel.setOutlineColor(sf::Color(55, 145, 170));
@@ -1515,7 +1515,7 @@ void drawFloorPrompt(
             window.draw(title);
         }
 
-        for (int i = 0; i < NUM_FLOORS; i++) {
+        for (int i = 0; i < numFloors; i++) {
             sf::RectangleShape button({76.0f, 42.0f});
             button.setPosition({panel.getPosition().x + 28.0f + i * 96.0f, panel.getPosition().y + 52.0f});
             if (i == player.currentFloor) {
@@ -1537,9 +1537,9 @@ void drawFloorPrompt(
         return;
     }
 
-    if (switchState.stairsPromptOpen) {
+    if (switchState.stairsOpen) {
         sf::RectangleShape panel({440.0f, 64.0f});
-        panel.setPosition({(WINDOW_WIDTH - 440.0f) / 2.0f, WINDOW_HEIGHT - 96.0f});
+        panel.setPosition({(windowWidth - 440.0f) / 2.0f, windowHeight - 96.0f});
         panel.setFillColor(sf::Color(18, 22, 28, 235));
         panel.setOutlineThickness(2.0f);
         panel.setOutlineColor(sf::Color(180, 140, 50));
@@ -1556,16 +1556,16 @@ void drawFloorPrompt(
         return;
     }
 
-    int playerRow = static_cast<int>(player.y / TILE_SIZE);
-    int playerCol = static_cast<int>(player.x / TILE_SIZE);
+    int playerRow = static_cast<int>(player.y / tileSize);
+    int playerCol = static_cast<int>(player.x / tileSize);
     int standingTile = getTileAt(currentFloor, playerRow, playerCol);
 
-    if (standingTile == TILE_STAIRS || standingTile == TILE_ELEVATOR) {
+    if (standingTile == tileStairs || standingTile == tileElevator) {
         sf::RectangleShape hintBox({340.0f, 36.0f});
-        hintBox.setPosition({(WINDOW_WIDTH - 340.0f) / 2.0f, WINDOW_HEIGHT - 56.0f});
+        hintBox.setPosition({(windowWidth - 340.0f) / 2.0f, windowHeight - 56.0f});
         hintBox.setFillColor(sf::Color(18, 22, 28, 210));
         hintBox.setOutlineThickness(1.0f);
-        if (standingTile == TILE_STAIRS) {
+        if (standingTile == tileStairs) {
             hintBox.setOutlineColor(sf::Color(180, 140, 50));
         } else {
             hintBox.setOutlineColor(sf::Color(55, 145, 170));
@@ -1573,7 +1573,7 @@ void drawFloorPrompt(
         window.draw(hintBox);
 
         if (font != nullptr) {
-            std::string hintText = standingTile == TILE_STAIRS
+            std::string hintText = standingTile == tileStairs
                 ? "Stairs: Press E (W = Up, S = Down)"
                 : "Elevator: Press E to choose floor";
             sf::Text hint(*font, hintText, 15);
@@ -1585,8 +1585,8 @@ void drawFloorPrompt(
 }
 
 int main() {
-    sf::RenderWindow window(sf::VideoMode({WINDOW_WIDTH, WINDOW_HEIGHT}), "Hostage Rescue - Floor 1");
-    window.setFramerateLimit(TARGET_FPS);
+    sf::RenderWindow window(sf::VideoMode({windowWidth, windowHeight}), "Hostage Rescue - Floor 1");
+    window.setFramerateLimit(targetFps);
 
     sf::Font uiFont;
     const sf::Font* fontPtr = nullptr;
@@ -1594,7 +1594,7 @@ int main() {
         fontPtr = &uiFont;
     }
 
-    int floors[NUM_FLOORS][ROWS][COLS] = {
+    int floors[numFloors][gridRows][gridCols] = {
         {
             {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
             {1,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,2,1},
@@ -1666,7 +1666,7 @@ int main() {
     };
 
     Player player;
-    int (*currentFloor)[COLS] = floors[0];
+    int (*currentFloor)[gridCols] = floors[0];
     std::vector<Guard> guards;
     std::vector<Hostage> hostages;
     std::vector<Body> bodies;
@@ -1689,7 +1689,7 @@ int main() {
         window
     );
 
-    int gameState = GAME_START;
+    int gameState = gameStart;
 
     sf::Clock clock;
 
@@ -1701,18 +1701,18 @@ int main() {
         }
 
         float deltaTime = clock.restart().asSeconds();
-        if (deltaTime > MAX_FRAME_TIME) {
-            deltaTime = MAX_FRAME_TIME;
+        if (deltaTime > maxFrameTime) {
+            deltaTime = maxFrameTime;
         }
 
-        if (gameState == GAME_START) {
+        if (gameState == gameStart) {
             if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Enter)) {
-                gameState = GAME_PLAYING;
+                gameState = gamePlaying;
             }
-        } else if (gameState == GAME_PLAYING) {
+        } else if (gameState == gamePlaying) {
             handleFloorSwitching(player, floors, currentFloor, window, switchState, deltaTime);
 
-            if (!switchState.elevatorPromptOpen && !switchState.stairsPromptOpen) {
+            if (!switchState.elevatorOpen && !switchState.stairsOpen) {
                 movePlayer(player, currentFloor, deltaTime);
                 bool rescuingHostage = updateHostageRescue(player, hostages, rescueState, deltaTime);
                 if (!rescuingHostage) {
@@ -1727,9 +1727,9 @@ int main() {
             updateGuards(guards, bodies, player, currentFloor, bullets, noiseRings, deltaTime);
 
             if (playerDied) {
-                gameState = GAME_FAILED;
+                gameState = gameFailed;
             } else if (allHostagesFreed(hostages)) {
-                gameState = GAME_COMPLETE;
+                gameState = gameComplete;
             }
         } else {
             if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::R)) {
@@ -1746,7 +1746,7 @@ int main() {
                     switchState,
                     window
                 );
-                gameState = GAME_PLAYING;
+                gameState = gamePlaying;
             }
         }
 
@@ -1764,11 +1764,11 @@ int main() {
         drawHealthBar(window, player, fontPtr);
         drawHostageCounter(window, hostages, fontPtr);
 
-        if (gameState == GAME_START) {
+        if (gameState == gameStart) {
             drawStartScreen(window, fontPtr);
-        } else if (gameState == GAME_FAILED) {
+        } else if (gameState == gameFailed) {
             drawMissionFailed(window, fontPtr);
-        } else if (gameState == GAME_COMPLETE) {
+        } else if (gameState == gameComplete) {
             drawMissionComplete(window, fontPtr);
         } else {
             drawFloorPrompt(window, player, currentFloor, switchState, fontPtr);
