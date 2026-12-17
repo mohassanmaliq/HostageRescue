@@ -1,183 +1,398 @@
 #include <SFML/Graphics.hpp>
+#include <cmath>
 #include <optional>
 #include <string>
 
-constexpr int NUM_FLOORS = 4;
-constexpr int ROWS = 15;
-constexpr int COLS = 20;
-constexpr float TILE_SIZE = 40.0f;
+using namespace std;
 
-// Tile legend:
-// 0 = walkable floor
-// 1 = solid wall
-// 2 = stairs   (aligned at [2][2] on all floors)
-// 3 = elevator (aligned at [2][17] on all floors)
-// 4 = extraction exit (Floor 0 only, near entrance)
-const int building[NUM_FLOORS][ROWS][COLS] = {
-    // Floor 0: Ground Lobby, Reception & Extraction Entrance
-    {
-        {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
-        {1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1},
-        {1,0,2,0,1,0,0,1,1,0,0,1,1,0,0,1,0,3,0,1},
-        {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-        {1,1,1,0,1,1,1,0,0,0,0,0,0,1,1,1,0,1,1,1},
-        {1,0,0,0,0,0,1,0,0,1,1,0,0,1,0,0,0,0,0,1},
-        {1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,1},
-        {1,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,1},
-        {1,1,0,1,1,1,1,0,1,0,0,1,0,1,1,1,1,0,1,1},
-        {1,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,1},
-        {1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1},
-        {1,0,0,1,0,0,1,1,0,0,0,0,1,1,0,0,1,0,0,1},
-        {1,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,1},
-        {1,0,0,0,0,0,1,0,0,4,4,0,0,1,0,0,0,0,0,1},
-        {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
-    },
+const int numFloors = 4;
+const int rows = 15;
+const int cols = 20;
+const float tileSize = 40.0f;
+const int numHostages = 3;
 
-    // Floor 1: Office Cubicles & Conference Wing
-    {
-        {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
-        {1,0,0,0,0,1,0,0,0,1,1,0,0,0,1,0,0,0,0,1},
-        {1,0,2,0,0,1,0,0,0,0,0,0,0,0,1,0,0,3,0,1},
-        {1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1},
-        {1,1,0,1,1,1,1,0,1,1,1,1,0,1,1,1,1,0,1,1},
-        {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-        {1,0,1,1,1,0,1,1,0,0,0,0,1,1,0,1,1,1,0,1},
-        {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-        {1,1,1,0,1,1,1,1,0,1,1,0,1,0,1,0,1,0,1,1},
-        {1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1},
-        {1,0,0,1,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1},
-        {1,0,0,1,1,0,0,0,0,0,1,0,0,1,0,0,1,0,0,1},
-        {1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1},
-        {1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1},
-        {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
-    },
-
-    // Floor 2: Server Racks & Security Vault
-    {
-        {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
-        {1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1},
-        {1,0,2,0,0,0,1,1,1,0,0,1,1,1,0,0,0,3,0,1},
-        {1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1},
-        {1,0,1,1,1,0,1,0,1,1,1,1,0,1,0,1,1,1,0,1},
-        {1,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,1},
-        {1,0,1,0,1,0,1,1,0,1,1,0,1,1,0,1,0,1,0,1},
-        {1,0,1,0,1,0,0,0,0,0,0,0,0,0,0,1,0,1,0,1},
-        {1,0,1,0,1,0,1,1,0,1,1,0,1,1,0,1,0,1,0,1},
-        {1,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,1},
-        {1,1,1,0,1,1,1,0,1,1,1,1,0,1,1,1,0,1,1,1},
-        {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-        {1,0,1,1,0,0,1,1,1,0,0,1,1,1,0,0,1,1,0,1},
-        {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-        {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
-    },
-
-    // Floor 3: Penthouse Command Suite & Holding Rooms
-    {
-        {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
-        {1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1},
-        {1,0,2,0,1,1,1,0,0,0,0,0,0,1,1,1,0,3,0,1},
-        {1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1},
-        {1,1,1,1,0,1,1,1,0,1,1,0,1,1,1,0,1,1,1,1},
-        {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-        {1,0,0,1,0,0,1,0,0,0,0,0,0,1,0,0,1,0,0,1},
-        {1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1},
-        {1,0,0,1,0,0,1,0,0,0,0,0,0,1,0,0,1,0,0,1},
-        {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
-        {1,1,0,1,1,1,0,1,1,0,0,1,1,0,1,1,1,0,1,1},
-        {1,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1},
-        {1,0,1,0,0,0,0,0,1,0,0,1,0,0,0,0,0,1,0,1},
-        {1,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1},
-        {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
-    }
+struct Player
+{
+    sf::Vector2f pos{0.0f, 0.0f};
+    float radius = 12.0f;
+    float speed = 180.0f;
+    int floor = 0; // 0 = Floor 1, 3 = Floor 4
 };
 
+struct Hostage
+{
+    sf::Vector2f pos{0.0f, 0.0f};
+    int floor = 0;
+    float radius = 10.0f;
+    float speed = 155.0f;
+    int state = 0; // 0 = trapped, 1 = following, 2 = rescued
+};
+
+// Tile legend: 0 = floor, 1 = wall, 2 = stairs, 3 = elevator, 4 = extraction
+const int floor1[rows][cols] = {
+    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
+    {1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1},
+    {1,0,2,0,1,0,0,1,1,0,0,1,1,0,0,1,0,3,0,1},
+    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+    {1,1,1,0,1,1,1,0,0,0,0,0,0,1,1,1,0,1,1,1},
+    {1,0,0,0,0,0,1,0,0,1,1,0,0,1,0,0,0,0,0,1},
+    {1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,1},
+    {1,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,1},
+    {1,1,0,1,1,1,1,0,1,0,0,1,0,1,1,1,1,0,1,1},
+    {1,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,1},
+    {1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1},
+    {1,0,0,1,0,0,1,1,0,0,0,0,1,1,0,0,1,0,0,1},
+    {1,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,1},
+    {1,0,0,0,0,0,1,0,0,4,4,0,0,1,0,0,0,0,0,1},
+    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
+};
+
+const int floor2[rows][cols] = {
+    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
+    {1,0,0,0,0,1,0,0,0,1,1,0,0,0,1,0,0,0,0,1},
+    {1,0,2,0,0,1,0,0,0,0,0,0,0,0,1,0,0,3,0,1},
+    {1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1},
+    {1,1,0,1,1,1,1,0,1,1,1,1,0,1,1,1,1,0,1,1},
+    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+    {1,0,1,1,1,0,1,1,0,0,0,0,1,1,0,1,1,1,0,1},
+    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+    {1,1,1,0,1,1,1,1,0,1,1,0,1,0,1,0,1,0,1,1},
+    {1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1},
+    {1,0,0,1,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1},
+    {1,0,0,1,1,0,0,0,0,0,1,0,0,1,0,0,1,0,0,1},
+    {1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1},
+    {1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1},
+    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
+};
+
+const int floor3[rows][cols] = {
+    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
+    {1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1},
+    {1,0,2,0,0,0,1,1,1,0,0,1,1,1,0,0,0,3,0,1},
+    {1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1},
+    {1,0,1,1,1,0,1,0,1,1,1,1,0,1,0,1,1,1,0,1},
+    {1,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,1},
+    {1,0,1,0,1,0,1,1,0,1,1,0,1,1,0,1,0,1,0,1},
+    {1,0,1,0,1,0,0,0,0,0,0,0,0,0,0,1,0,1,0,1},
+    {1,0,1,0,1,0,1,1,0,1,1,0,1,1,0,1,0,1,0,1},
+    {1,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,1},
+    {1,1,1,0,1,1,1,0,1,1,1,1,0,1,1,1,0,1,1,1},
+    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+    {1,0,1,1,0,0,1,1,1,0,0,1,1,1,0,0,1,1,0,1},
+    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
+};
+
+const int floor4[rows][cols] = {
+    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
+    {1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1},
+    {1,0,2,0,1,1,1,0,0,0,0,0,0,1,1,1,0,3,0,1},
+    {1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1},
+    {1,1,1,1,0,1,1,1,0,1,1,0,1,1,1,0,1,1,1,1},
+    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+    {1,0,0,1,0,0,1,0,0,0,0,0,0,1,0,0,1,0,0,1},
+    {1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1},
+    {1,0,0,1,0,0,1,0,0,0,0,0,0,1,0,0,1,0,0,1},
+    {1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1},
+    {1,1,0,1,1,1,0,1,1,0,0,1,1,0,1,1,1,0,1,1},
+    {1,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1},
+    {1,0,1,0,0,0,0,0,1,0,0,1,0,0,0,0,0,1,0,1},
+    {1,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1},
+    {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}
+};
+
+// Function prototypes
+int getTile(int currentFloor, int row, int col);
+bool isWall(int currentFloor, float x, float y);
+bool collidesWithWall(int currentFloor, float testX, float testY, float radius);
+void initHostages(Hostage hostages[]);
+void movePlayer(Player& player, float dt);
+void handleFloorChange(Player& player, Hostage hostages[], sf::Keyboard::Key key);
+void rescueNearbyHostage(Player player, Hostage hostages[]);
+void updateHostages(Hostage hostages[], Player player, float dt, bool& gameWon);
+void updateWindowTitle(sf::RenderWindow& window, Player player, Hostage hostages[], bool gameWon);
+void drawFloor(sf::RenderWindow& window, int currentFloor);
+void drawHostages(sf::RenderWindow& window, Hostage hostages[], int currentFloor);
+void drawPlayer(sf::RenderWindow& window, Player player);
+
+int main()
+{
+    Player player;
+    player.floor = 0;
+    player.pos = {9.5f * tileSize, 12.5f * tileSize};
+
+    Hostage hostages[numHostages];
+    initHostages(hostages);
+    bool gameWon = false;
+
+    sf::RenderWindow window(sf::VideoMode({800, 600}), "Hostage Rescue - Floor 1/4 | Rescued: 0/3");
+    window.setFramerateLimit(60);
+    sf::Clock clock;
+
+    while (window.isOpen())
+    {
+        float dt = clock.restart().asSeconds();
+        if (dt > 0.05f) dt = 0.05f;
+
+        while (optional<sf::Event> event = window.pollEvent())
+        {
+            if (event->is<sf::Event::Closed>()) window.close();
+            else if (const sf::Event::KeyPressed* keyPressed = event->getIf<sf::Event::KeyPressed>())
+            {
+                if (keyPressed->code == sf::Keyboard::Key::R)
+                {
+                    player.floor = 0;
+                    player.pos = {9.5f * tileSize, 12.5f * tileSize};
+                    gameWon = false;
+                    initHostages(hostages);
+                }
+                else if (keyPressed->code == sf::Keyboard::Key::F)
+                {
+                    rescueNearbyHostage(player, hostages);
+                }
+                else
+                {
+                    handleFloorChange(player, hostages, keyPressed->code);
+                }
+            }
+        }
+
+        movePlayer(player, dt);
+        updateHostages(hostages, player, dt, gameWon);
+        updateWindowTitle(window, player, hostages, gameWon);
+
+        window.clear(sf::Color::Black);
+        drawFloor(window, player.floor);
+        drawHostages(window, hostages, player.floor);
+        drawPlayer(window, player);
+        window.display();
+    }
+
+    return 0;
+}
+
+// Returns the tile type at (row, col) on the given floor, or 1 if out of bounds.
+int getTile(int currentFloor, int row, int col)
+{
+    if (row < 0 || row >= rows || col < 0 || col >= cols) return 1;
+    switch (currentFloor)
+    {
+        case 0: return floor1[row][col];
+        case 1: return floor2[row][col];
+        case 2: return floor3[row][col];
+        case 3: return floor4[row][col];
+        default: return 1;
+    }
+}
+
+// Returns true if the pixel position (x, y) is inside a solid wall tile.
+bool isWall(int currentFloor, float x, float y)
+{
+    int col = x / tileSize;
+    int row = y / tileSize;
+    return getTile(currentFloor, row, col) == 1;
+}
+
+// Returns true if any of the 4 bounding-box corners hits a wall.
+bool collidesWithWall(int currentFloor, float testX, float testY, float radius)
+{
+    return isWall(currentFloor, testX - radius, testY - radius) ||
+           isWall(currentFloor, testX + radius, testY - radius) ||
+           isWall(currentFloor, testX - radius, testY + radius) ||
+           isWall(currentFloor, testX + radius, testY + radius);
+}
+
+// Places the 3 hostages on open floor tiles across Floors 2, 3, and 4.
+void initHostages(Hostage hostages[])
+{
+    hostages[0].floor = 1;
+    hostages[0].pos = {17.5f * tileSize, 12.5f * tileSize}; // floor2[12][17] == 0
+    hostages[0].state = 0;
+
+    hostages[1].floor = 2;
+    hostages[1].pos = {9.5f * tileSize, 7.5f * tileSize};   // floor3[7][9] == 0
+    hostages[1].state = 0;
+
+    hostages[2].floor = 3;
+    hostages[2].pos = {10.5f * tileSize, 12.5f * tileSize}; // floor4[12][10] == 0
+    hostages[2].state = 0;
+}
+
+// Reads WASD/Arrow keys, normalizes diagonal movement, and slides along walls.
+void movePlayer(Player& player, float dt)
+{
+    sf::Vector2f dir{0.0f, 0.0f};
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up)) dir.y -= 1.0f;
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::S) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down)) dir.y += 1.0f;
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left)) dir.x -= 1.0f;
+    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right)) dir.x += 1.0f;
+
+    float length = sqrt(dir.x * dir.x + dir.y * dir.y);
+    if (length > 0.0f) { dir.x /= length; dir.y /= length; }
+
+    float nextX = player.pos.x + dir.x * player.speed * dt;
+    if (!collidesWithWall(player.floor, nextX, player.pos.y, player.radius)) player.pos.x = nextX;
+
+    float nextY = player.pos.y + dir.y * player.speed * dt;
+    if (!collidesWithWall(player.floor, player.pos.x, nextY, player.radius)) player.pos.y = nextY;
+}
+
+// Switches floors via stairs/elevator and brings following hostages along.
+void handleFloorChange(Player& player, Hostage hostages[], sf::Keyboard::Key key)
+{
+    int oldFloor = player.floor;
+    int standingTile = getTile(player.floor, player.pos.y / tileSize, player.pos.x / tileSize);
+
+    if (standingTile == 2)
+    {
+        if (key == sf::Keyboard::Key::E && player.floor < numFloors - 1) ++player.floor;
+        else if (key == sf::Keyboard::Key::Q && player.floor > 0) --player.floor;
+    }
+    else if (standingTile == 3)
+    {
+        if (key == sf::Keyboard::Key::Num1) player.floor = 0;
+        else if (key == sf::Keyboard::Key::Num2) player.floor = 1;
+        else if (key == sf::Keyboard::Key::Num3) player.floor = 2;
+        else if (key == sf::Keyboard::Key::Num4) player.floor = 3;
+    }
+
+    if (player.floor != oldFloor)
+    {
+        for (int i = 0; i < numHostages; ++i)
+        {
+            if (hostages[i].state == 1)
+            {
+                hostages[i].floor = player.floor;
+                hostages[i].pos = player.pos;
+            }
+        }
+    }
+}
+
+// Frees any trapped hostage on the same floor within 55 pixels when F is pressed.
+void rescueNearbyHostage(Player player, Hostage hostages[])
+{
+    for (int i = 0; i < numHostages; ++i)
+    {
+        if (hostages[i].state == 0 && hostages[i].floor == player.floor)
+        {
+            float dx = player.pos.x - hostages[i].pos.x;
+            float dy = player.pos.y - hostages[i].pos.y;
+            if (sqrt(dx * dx + dy * dy) <= 55.0f) hostages[i].state = 1;
+        }
+    }
+}
+
+// Moves following hostages toward the player and extracts them on Floor 1 exit tiles.
+void updateHostages(Hostage hostages[], Player player, float dt, bool& gameWon)
+{
+    int standingTile = getTile(player.floor, player.pos.y / tileSize, player.pos.x / tileSize);
+    int rescuedCount = 0;
+
+    for (int i = 0; i < numHostages; ++i)
+    {
+        if (hostages[i].state == 1 && player.floor == 0 && standingTile == 4)
+        {
+            hostages[i].state = 2;
+        }
+
+        if (hostages[i].state == 1 && hostages[i].floor == player.floor)
+        {
+            float dx = player.pos.x - hostages[i].pos.x;
+            float dy = player.pos.y - hostages[i].pos.y;
+            float dist = sqrt(dx * dx + dy * dy);
+            if (dist > 32.0f)
+            {
+                float nextX = hostages[i].pos.x + (dx / dist) * hostages[i].speed * dt;
+                if (!collidesWithWall(hostages[i].floor, nextX, hostages[i].pos.y, hostages[i].radius)) hostages[i].pos.x = nextX;
+
+                float nextY = hostages[i].pos.y + (dy / dist) * hostages[i].speed * dt;
+                if (!collidesWithWall(hostages[i].floor, hostages[i].pos.x, nextY, hostages[i].radius)) hostages[i].pos.y = nextY;
+            }
+        }
+
+        if (hostages[i].state == 2) ++rescuedCount;
+    }
+
+    if (rescuedCount == numHostages) gameWon = true;
+}
+
+// Updates the window title with floor, rescue count, and mission/transition hints.
+void updateWindowTitle(sf::RenderWindow& window, Player player, Hostage hostages[], bool gameWon)
+{
+    if (gameWon)
+    {
+        window.setTitle("MISSION COMPLETE! All 3 Hostages Rescued - Press R to Restart");
+        return;
+    }
+
+    int rescuedCount = 0;
+    for (int i = 0; i < numHostages; ++i)
+    {
+        if (hostages[i].state == 2) ++rescuedCount;
+    }
+
+    int standingTile = getTile(player.floor, player.pos.y / tileSize, player.pos.x / tileSize);
+    string title = "Hostage Rescue - Floor " + to_string(player.floor + 1) + "/" + to_string(numFloors) +
+                   " | Rescued: " + to_string(rescuedCount) + "/" + to_string(numHostages);
+
+    if (standingTile == 2) title += " | Stairs: [E] Up  [Q] Down";
+    else if (standingTile == 3) title += " | Elevator: Press 1-4";
+
+    window.setTitle(title);
+}
+
+// Draws all tiles for the given floor using distinct colors and a subtle grid outline.
 void drawFloor(sf::RenderWindow& window, int currentFloor)
 {
-    sf::RectangleShape tile({TILE_SIZE, TILE_SIZE});
+    sf::RectangleShape tile({tileSize, tileSize});
     tile.setOutlineThickness(-1.0f);
     tile.setOutlineColor(sf::Color(30, 34, 42));
 
-    for (int row = 0; row < ROWS; ++row)
+    for (int r = 0; r < rows; ++r)
     {
-        for (int col = 0; col < COLS; ++col)
+        for (int c = 0; c < cols; ++c)
         {
-            const int tileType = building[currentFloor][row][col];
+            int tileType = getTile(currentFloor, r, c);
+            if (tileType == 0) tile.setFillColor(sf::Color(55, 62, 74));
+            else if (tileType == 1) tile.setFillColor(sf::Color(20, 24, 31));
+            else if (tileType == 2) tile.setFillColor(sf::Color(230, 175, 46));
+            else if (tileType == 3) tile.setFillColor(sf::Color(56, 178, 224));
+            else if (tileType == 4) tile.setFillColor(sf::Color(46, 204, 113));
+            else tile.setFillColor(sf::Color::Magenta);
 
-            switch (tileType)
-            {
-                case 0: // Walkable floor
-                    tile.setFillColor(sf::Color(55, 62, 74));
-                    break;
-                case 1: // Solid wall
-                    tile.setFillColor(sf::Color(20, 24, 31));
-                    break;
-                case 2: // Stairs
-                    tile.setFillColor(sf::Color(230, 175, 46));
-                    break;
-                case 3: // Elevator
-                    tile.setFillColor(sf::Color(56, 178, 224));
-                    break;
-                case 4: // Extraction exit
-                    tile.setFillColor(sf::Color(46, 204, 113));
-                    break;
-                default:
-                    tile.setFillColor(sf::Color::Magenta);
-                    break;
-            }
-
-            tile.setPosition({static_cast<float>(col) * TILE_SIZE,
-                              static_cast<float>(row) * TILE_SIZE});
+            tile.setPosition({c * tileSize, r * tileSize});
             window.draw(tile);
         }
     }
 }
 
-int main()
+// Draws trapped (yellow) and following (cyan) hostages on the current floor.
+void drawHostages(sf::RenderWindow& window, Hostage hostages[], int currentFloor)
 {
-    int currentFloor = 0;
-
-    sf::RenderWindow window(
-        sf::VideoMode({static_cast<unsigned int>(COLS * TILE_SIZE),
-                       static_cast<unsigned int>(ROWS * TILE_SIZE)}),
-        "Hostage Rescue - Floor 1 / 4");
-    window.setFramerateLimit(60);
-
-    while (window.isOpen())
+    for (int i = 0; i < numHostages; ++i)
     {
-        while (const std::optional event = window.pollEvent())
+        if (hostages[i].floor == currentFloor && hostages[i].state != 2)
         {
-            if (event->is<sf::Event::Closed>())
-            {
-                window.close();
-            }
-            else if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>())
-            {
-                int nextFloor = currentFloor;
-                switch (keyPressed->code)
-                {
-                    case sf::Keyboard::Key::Num1: nextFloor = 0; break;
-                    case sf::Keyboard::Key::Num2: nextFloor = 1; break;
-                    case sf::Keyboard::Key::Num3: nextFloor = 2; break;
-                    case sf::Keyboard::Key::Num4: nextFloor = 3; break;
-                    default: break;
-                }
-
-                if (nextFloor != currentFloor)
-                {
-                    currentFloor = nextFloor;
-                    window.setTitle(
-                        "Hostage Rescue - Floor " +
-                        std::to_string(currentFloor + 1) +
-                        " / " +
-                        std::to_string(NUM_FLOORS));
-                }
-            }
+            sf::CircleShape shape(hostages[i].radius);
+            shape.setOrigin({hostages[i].radius, hostages[i].radius});
+            shape.setPosition(hostages[i].pos);
+            shape.setFillColor(hostages[i].state == 0 ? sf::Color::Yellow : sf::Color::Cyan);
+            shape.setOutlineThickness(2.0f);
+            shape.setOutlineColor(sf::Color(15, 18, 24));
+            window.draw(shape);
         }
-
-        window.clear(sf::Color::Black);
-        drawFloor(window, currentFloor);
-        window.display();
     }
+}
 
-    return 0;
+// Draws the player as a bright circle with a dark outline centered on player.pos.
+void drawPlayer(sf::RenderWindow& window, Player player)
+{
+    sf::CircleShape playerShape(player.radius);
+    playerShape.setOrigin({player.radius, player.radius});
+    playerShape.setPosition(player.pos);
+    playerShape.setFillColor(sf::Color(245, 247, 250));
+    playerShape.setOutlineThickness(2.0f);
+    playerShape.setOutlineColor(sf::Color(15, 18, 24));
+    window.draw(playerShape);
 }
