@@ -10,6 +10,7 @@ const int rows = 15;
 const int cols = 20;
 const float tileSize = 40.0f;
 const int numHostages = 3;
+const int numGuards = 3;
 
 struct Player
 {
@@ -26,6 +27,18 @@ struct Hostage
     float radius = 10.0f;
     float speed = 155.0f;
     int state = 0; // 0 = trapped, 1 = following, 2 = rescued
+};
+
+struct Guard
+{
+    sf::Vector2f pos{0.0f, 0.0f};
+    sf::Vector2f startPos{0.0f, 0.0f};
+    sf::Vector2f endPos{0.0f, 0.0f};
+    int floor = 0;
+    float radius = 12.0f;
+    float detectRadius = 65.0f;
+    float speed = 90.0f;
+    bool goingToEnd = true;
 };
 
 // Tile legend: 0 = floor, 1 = wall, 2 = stairs, 3 = elevator, 4 = extraction
@@ -106,13 +119,17 @@ int getTile(int currentFloor, int row, int col);
 bool isWall(int currentFloor, float x, float y);
 bool collidesWithWall(int currentFloor, float testX, float testY, float radius);
 void initHostages(Hostage hostages[]);
+void initGuards(Guard guards[]);
 void movePlayer(Player& player, float dt);
 void handleFloorChange(Player& player, Hostage hostages[], sf::Keyboard::Key key);
 void rescueNearbyHostage(Player player, Hostage hostages[]);
 void updateHostages(Hostage hostages[], Player player, float dt, bool& gameWon);
-void updateWindowTitle(sf::RenderWindow& window, Player player, Hostage hostages[], bool gameWon);
+void updateGuards(Guard guards[], float dt);
+bool checkGuardCaught(Guard guards[], Player player);
+void updateWindowTitle(sf::RenderWindow& window, Player player, Hostage hostages[], bool gameWon, bool gameOver);
 void drawFloor(sf::RenderWindow& window, int currentFloor);
 void drawHostages(sf::RenderWindow& window, Hostage hostages[], int currentFloor);
+void drawGuards(sf::RenderWindow& window, Guard guards[], int currentFloor);
 void drawPlayer(sf::RenderWindow& window, Player player);
 
 int main()
@@ -122,8 +139,11 @@ int main()
     player.pos = {9.5f * tileSize, 12.5f * tileSize};
 
     Hostage hostages[numHostages];
+    Guard guards[numGuards];
     initHostages(hostages);
+    initGuards(guards);
     bool gameWon = false;
+    bool gameOver = false;
 
     sf::RenderWindow window(sf::VideoMode({800, 600}), "Hostage Rescue - Floor 1/4 | Rescued: 0/3");
     window.setFramerateLimit(60);
@@ -144,26 +164,32 @@ int main()
                     player.floor = 0;
                     player.pos = {9.5f * tileSize, 12.5f * tileSize};
                     gameWon = false;
+                    gameOver = false;
                     initHostages(hostages);
+                    initGuards(guards);
                 }
-                else if (keyPressed->code == sf::Keyboard::Key::F)
+                else if (!gameOver && !gameWon)
                 {
-                    rescueNearbyHostage(player, hostages);
-                }
-                else
-                {
-                    handleFloorChange(player, hostages, keyPressed->code);
+                    if (keyPressed->code == sf::Keyboard::Key::F) rescueNearbyHostage(player, hostages);
+                    else handleFloorChange(player, hostages, keyPressed->code);
                 }
             }
         }
 
-        movePlayer(player, dt);
-        updateHostages(hostages, player, dt, gameWon);
-        updateWindowTitle(window, player, hostages, gameWon);
+        if (!gameOver && !gameWon)
+        {
+            movePlayer(player, dt);
+            updateHostages(hostages, player, dt, gameWon);
+            updateGuards(guards, dt);
+            if (checkGuardCaught(guards, player)) gameOver = true;
+        }
+
+        updateWindowTitle(window, player, hostages, gameWon, gameOver);
 
         window.clear(sf::Color::Black);
         drawFloor(window, player.floor);
         drawHostages(window, hostages, player.floor);
+        drawGuards(window, guards, player.floor);
         drawPlayer(window, player);
         window.display();
     }
@@ -216,6 +242,28 @@ void initHostages(Hostage hostages[])
     hostages[2].floor = 3;
     hostages[2].pos = {10.5f * tileSize, 12.5f * tileSize}; // floor4[12][10] == 0
     hostages[2].state = 0;
+}
+
+// Places 3 patrolling guards on open hallways across Floors 2, 3, and 4.
+void initGuards(Guard guards[])
+{
+    guards[0].floor = 1;
+    guards[0].startPos = {5.5f * tileSize, 5.5f * tileSize};  // floor2[5][5..14] == 0
+    guards[0].endPos = {14.5f * tileSize, 5.5f * tileSize};
+    guards[0].pos = guards[0].startPos;
+    guards[0].goingToEnd = true;
+
+    guards[1].floor = 2;
+    guards[1].startPos = {4.5f * tileSize, 11.5f * tileSize}; // floor3[11][4..15] == 0
+    guards[1].endPos = {15.5f * tileSize, 11.5f * tileSize};
+    guards[1].pos = guards[1].startPos;
+    guards[1].goingToEnd = true;
+
+    guards[2].floor = 3;
+    guards[2].startPos = {3.5f * tileSize, 9.5f * tileSize};  // floor4[9][3..16] == 0
+    guards[2].endPos = {16.5f * tileSize, 9.5f * tileSize};
+    guards[2].pos = guards[2].startPos;
+    guards[2].goingToEnd = true;
 }
 
 // Reads WASD/Arrow keys, normalizes diagonal movement, and slides along walls.
@@ -291,10 +339,7 @@ void updateHostages(Hostage hostages[], Player player, float dt, bool& gameWon)
 
     for (int i = 0; i < numHostages; ++i)
     {
-        if (hostages[i].state == 1 && player.floor == 0 && standingTile == 4)
-        {
-            hostages[i].state = 2;
-        }
+        if (hostages[i].state == 1 && player.floor == 0 && standingTile == 4) hostages[i].state = 2;
 
         if (hostages[i].state == 1 && hostages[i].floor == player.floor)
         {
@@ -317,14 +362,45 @@ void updateHostages(Hostage hostages[], Player player, float dt, bool& gameWon)
     if (rescuedCount == numHostages) gameWon = true;
 }
 
-// Updates the window title with floor, rescue count, and mission/transition hints.
-void updateWindowTitle(sf::RenderWindow& window, Player player, Hostage hostages[], bool gameWon)
+// Moves each guard back and forth between startPos and endPos.
+void updateGuards(Guard guards[], float dt)
 {
-    if (gameWon)
+    for (int i = 0; i < numGuards; ++i)
     {
-        window.setTitle("MISSION COMPLETE! All 3 Hostages Rescued - Press R to Restart");
-        return;
+        sf::Vector2f target = guards[i].goingToEnd ? guards[i].endPos : guards[i].startPos;
+        float dx = target.x - guards[i].pos.x;
+        float dy = target.y - guards[i].pos.y;
+        float dist = sqrt(dx * dx + dy * dy);
+
+        if (dist <= 4.0f) guards[i].goingToEnd = !guards[i].goingToEnd;
+        else
+        {
+            guards[i].pos.x += (dx / dist) * guards[i].speed * dt;
+            guards[i].pos.y += (dy / dist) * guards[i].speed * dt;
+        }
     }
+}
+
+// Returns true if any guard on the player's floor is within detectRadius of the player.
+bool checkGuardCaught(Guard guards[], Player player)
+{
+    for (int i = 0; i < numGuards; ++i)
+    {
+        if (guards[i].floor == player.floor)
+        {
+            float dx = player.pos.x - guards[i].pos.x;
+            float dy = player.pos.y - guards[i].pos.y;
+            if (sqrt(dx * dx + dy * dy) <= guards[i].detectRadius) return true;
+        }
+    }
+    return false;
+}
+
+// Updates the window title with floor, rescue count, and win/loss/transition hints.
+void updateWindowTitle(sf::RenderWindow& window, Player player, Hostage hostages[], bool gameWon, bool gameOver)
+{
+    if (gameOver) { window.setTitle("CAUGHT BY GUARD! Press R to Restart"); return; }
+    if (gameWon) { window.setTitle("MISSION COMPLETE! All 3 Hostages Rescued - Press R to Restart"); return; }
 
     int rescuedCount = 0;
     for (int i = 0; i < numHostages; ++i)
@@ -381,6 +457,30 @@ void drawHostages(sf::RenderWindow& window, Hostage hostages[], int currentFloor
             shape.setOutlineThickness(2.0f);
             shape.setOutlineColor(sf::Color(15, 18, 24));
             window.draw(shape);
+        }
+    }
+}
+
+// Draws each guard on the current floor as a red circle with a translucent detection ring.
+void drawGuards(sf::RenderWindow& window, Guard guards[], int currentFloor)
+{
+    for (int i = 0; i < numGuards; ++i)
+    {
+        if (guards[i].floor == currentFloor)
+        {
+            sf::CircleShape zone(guards[i].detectRadius);
+            zone.setOrigin({guards[i].detectRadius, guards[i].detectRadius});
+            zone.setPosition(guards[i].pos);
+            zone.setFillColor(sf::Color(255, 0, 0, 50));
+            window.draw(zone);
+
+            sf::CircleShape body(guards[i].radius);
+            body.setOrigin({guards[i].radius, guards[i].radius});
+            body.setPosition(guards[i].pos);
+            body.setFillColor(sf::Color::Red);
+            body.setOutlineThickness(2.0f);
+            body.setOutlineColor(sf::Color(15, 18, 24));
+            window.draw(body);
         }
     }
 }
